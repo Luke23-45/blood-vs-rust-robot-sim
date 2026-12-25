@@ -1,0 +1,1 @@
+{"cases":[{"arms":4,"output":"arms=4 steps=100 checksum=665159082 collisions=1","steps":100},{"arms":128,"output":"arms=128 steps=10000 checksum=1291680375058 collisions=68041","steps":10000}]}
