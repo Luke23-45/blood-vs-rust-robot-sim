@@ -6,7 +6,7 @@
 // effector. The checksum accumulates end-effector position over every step,
 // so two implementations agree only if they do the same work.
 //
-// Usage: robot-blood [ARMS] [STEPS]   (defaults: 512 arms, 20000 steps)
+// Usage: [ARMS] [STEPS]   (defaults: 128 arms, 10000 steps)
 
 namespace robot_sim
 
@@ -75,13 +75,21 @@ pub fn simulate(arms: u64, steps: u64) -> (i64, u64) {
     (checksum, collisions)
 }
 
-pub fn main() -> u8 fails { std.sys.IoError, std.Malformed, std.Overflow } {
+fn parse_arg(s: str) -> u64 {
+    try { std.num.parse_u64(s)? } catch { std.Malformed { .. } => 0, std.Overflow { .. } => 0 }
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
     provide { std.sys.Host } {
         let a = std.os.args()
-        let arms: u64 = if a.len() > 0 { std.num.parse_u64(a[0])? } else { 512 }
-        let steps: u64 = if a.len() > 1 { std.num.parse_u64(a[1])? } else { 20000 }
+        let arms: u64 = if a.len() > 0 { parse_arg(a[0]) } else { 128 }
+        let steps: u64 = if a.len() > 1 { parse_arg(a[1]) } else { 10000 }
+        if a.len() > 2 {
+            std.sys.Stdio.write_err_bytes("error: expected at most ARMS and STEPS\n")?
+            return 2
+        }
         if arms == 0 || steps == 0 {
-            std.sys.Stdio.write_out("error: ARMS and STEPS must be positive\n")?
+            std.sys.Stdio.write_err_bytes("error: ARMS and STEPS must be positive\n")?
             return 2
         }
         let (checksum, collisions) = simulate(arms, steps)

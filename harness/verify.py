@@ -44,12 +44,21 @@ def main() -> int:
                 failures += 1
             else:
                 print(f"ok   {name} arms={case['arms']} steps={case['steps']}")
-        bad = run(binary, 0, 100)
-        if bad.returncode == 0:
-            print(f"FAIL {name}: arms=0 was not rejected")
-            failures += 1
-        else:
-            print(f"ok   {name} rejects arms=0 (exit {bad.returncode})")
+        for label, argv in [
+            ("arms=0", ["0", "100"]),
+            ("steps=0", ["4", "0"]),
+            ("negative", ["-1", "100"]),
+            ("non-numeric", ["abc", "100"]),
+            ("trailing junk", ["12abc", "100"]),
+            ("extra argument", ["4", "100", "extra"]),
+        ]:
+            bad = subprocess.run([str(binary), *argv],
+                                 capture_output=True, text=True, timeout=30)
+            if bad.returncode == 0:
+                print(f"FAIL {name}: {label} was not rejected")
+                failures += 1
+            else:
+                print(f"ok   {name} rejects {label} (exit {bad.returncode})")
     if failures:
         print(f"\n{failures} failure(s)")
         return 1

@@ -6,7 +6,7 @@
 //! effector. The checksum accumulates end-effector position over every step,
 //! so two implementations agree only if they do the same work.
 //!
-//! Usage: robot-rust [ARMS] [STEPS]   (defaults: 512 arms, 20000 steps)
+//! Usage: [ARMS] [STEPS]   (defaults: 128 arms, 10000 steps)
 
 use std::env;
 
@@ -92,8 +92,12 @@ fn parse_arg(args: &[String], index: usize, default: usize) -> usize {
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    let arms = parse_arg(&args, 1, 512);
-    let steps = parse_arg(&args, 2, 20000);
+    if args.len() > 3 {
+        eprintln!("error: expected at most ARMS and STEPS");
+        std::process::exit(2);
+    }
+    let arms = parse_arg(&args, 1, 128);
+    let steps = parse_arg(&args, 2, 10000);
     let (checksum, collisions) = simulate(arms, steps);
     println!(
         "arms={} steps={} checksum={} collisions={}",
@@ -113,6 +117,6 @@ mod tests {
     #[test]
     fn known_checksum() {
         // Cross-checked against the Blood and C++ implementations.
-        assert_eq!(simulate(4, 100).0, 665159082);
+        assert_eq!(simulate(4, 100), (665159082, 1));
     }
 }

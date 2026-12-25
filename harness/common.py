@@ -1,7 +1,9 @@
 """Shared definitions for the benchmark harness.
 
-One place defines the implementations under test and the expected output,
-so verify, bench, and chart can never drift apart.
+Defines the implementations under test for verify, bench, and chart.
+The headline output below is also recorded in tests/expected.json and the
+README; the parity gate checks the binaries against expected.json, so a
+drift between the copies fails loudly instead of silently.
 """
 
 from pathlib import Path
@@ -23,7 +25,7 @@ LABELS = {
     "rust-naive": "Rust naive",
     "blood-optimized": "Blood optimized",
     "rust-optimized": "Rust optimized",
-    "cpp": "C++",
+    "cpp": "C++ naive",
 }
 
 # The headline workload. Every implementation must print exactly this line.

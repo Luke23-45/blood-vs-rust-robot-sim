@@ -42,9 +42,13 @@ def main() -> int:
     fig, ax = plt.subplots(figsize=(10, 5.6), dpi=200)
     fig.patch.set_facecolor("#0d1117")
     ax.set_facecolor("#0d1117")
+    errors = [summary[n]["cpu_stdev_s"] for n in names]
     bars = ax.bar(
         [LABELS[n].replace(" ", "\n", 1) for n in names],
         values,
+        yerr=errors,
+        capsize=4,
+        error_kw={"ecolor": "#cccccc", "elinewidth": 1.2},
         color=[COLORS[n] for n in names],
         width=0.62,
     )
@@ -53,11 +57,14 @@ def main() -> int:
                 f"{value:.3f}s", ha="center", color="white",
                 fontsize=13, weight="bold")
     ax.set_ylim(0, max(values) * 1.2)
-    ax.set_ylabel("CPU time, median of rounds (s)", color="white")
+    ax.set_ylabel("CPU time, median of rounds (s), error bars = stdev",
+                  color="white")
     ax.set_title(
         "6-joint robot arm simulation: Blood vs Rust vs C++\n"
         f"{workload['arms']} arms x {workload['steps']:,} steps, "
-        "identical checksum",
+        "identical checksum\n"
+        f"{receipt['date_utc'][:10]}, {receipt['environment']['blood']}, "
+        f"median of {receipt['protocol']['rounds']} rounds",
         color="white", fontsize=15, weight="bold", pad=16,
     )
     ax.tick_params(colors="white", labelsize=12)
