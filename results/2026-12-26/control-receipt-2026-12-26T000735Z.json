@@ -1,0 +1,152 @@
+{
+  "schema": 2,
+  "suite": "control",
+  "date_utc": "2026-12-26T00:07:47Z",
+  "workload": {
+    "arms": 128,
+    "steps": 10000,
+    "iterations": null,
+    "outputs": {
+      "blood": "arms=128 steps=10000 checksum=1291791763378 collisions=68230",
+      "rust": "arms=128 steps=10000 checksum=1291791763378 collisions=68230"
+    }
+  },
+  "protocol": {
+    "rounds": 10,
+    "warmup_runs_per_implementation": 1,
+    "order": "rotating order with alternating reversal",
+    "metric": "CPU time (wait4 rusage), median of rounds, bootstrap 95% CI (seed 20261225)",
+    "cpu_affinity": 3,
+    "parity": "exact stdout match per implementation on every run; identical across implementations",
+    "load_average_before": [
+      0.73,
+      1.52,
+      0.93
+    ],
+    "load_average_after": [
+      1.14,
+      1.58,
+      0.95
+    ]
+  },
+  "environment": {
+    "os": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "distro": "Ubuntu 24.04.5 LTS",
+    "cpu": "AMD EPYC 9D25 126-Core Processor",
+    "python": "3.12.3",
+    "blood": "blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "clang": "Ubuntu clang version 23.1.8 (++20261201074025+07d1eed783f3-1~exp1~20261201194036.104)",
+    "glibc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39"
+  },
+  "provenance": {
+    "git_commit": "ed10d6cb8438d38537a96168563bf300fd0380d5",
+    "git_dirty": false,
+    "binary_sha256": {
+      "blood": "2417a03466f42b8dbd7d2deaf0c1a0443abbec1fc4740ac1ed593067fa0091d9",
+      "rust": "b0df8889a969aed237bdad0c98cbef67d853082b87c795adeeacb7e1e6670010"
+    },
+    "stripped_binary_bytes": {
+      "blood": 127872,
+      "rust": 345600
+    },
+    "dynamic_trig_imports": {
+      "blood": [],
+      "rust": []
+    },
+    "build_flags": {
+      "blood": "BLOOD_CPU=native blood build --release --opt 3",
+      "rust": "rustc -C opt-level=3 -C overflow-checks=yes -C target-cpu=native",
+      "cpp": "g++ -O3 -march=native -std=c++17 -Wall -Wextra -ffp-contract=off"
+    }
+  },
+  "summary": {
+    "blood": {
+      "cpu_median_s": 0.3854,
+      "cpu_median_ci95_s": [
+        0.3817,
+        0.4031
+      ],
+      "cpu_min_s": 0.3781,
+      "cpu_mean_s": 0.3946,
+      "cpu_stdev_s": 0.0222,
+      "wall_median_s": 0.5344,
+      "ratio_vs_base": 0.979,
+      "paired_vs_base": {
+        "median_ratio": 0.981,
+        "ci95": [
+          0.9498,
+          1.0295
+        ]
+      },
+      "output": "arms=128 steps=10000 checksum=1291791763378 collisions=68230"
+    },
+    "rust": {
+      "cpu_median_s": 0.3937,
+      "cpu_median_ci95_s": [
+        0.3862,
+        0.4156
+      ],
+      "cpu_min_s": 0.3738,
+      "cpu_mean_s": 0.4014,
+      "cpu_stdev_s": 0.0243,
+      "wall_median_s": 0.5476,
+      "ratio_vs_base": 1.0,
+      "paired_vs_base": null,
+      "output": "arms=128 steps=10000 checksum=1291791763378 collisions=68230"
+    }
+  },
+  "raw_cpu_times_s": {
+    "blood": [
+      0.45068,
+      0.382308,
+      0.403125,
+      0.381741,
+      0.381418,
+      0.387528,
+      0.384815,
+      0.385917,
+      0.410005,
+      0.378074
+    ],
+    "rust": [
+      0.458847,
+      0.415628,
+      0.383246,
+      0.399242,
+      0.389421,
+      0.389132,
+      0.37378,
+      0.417933,
+      0.388973,
+      0.39806
+    ]
+  },
+  "raw_wall_times_s": {
+    "blood": [
+      0.606392,
+      0.500309,
+      0.514124,
+      0.504658,
+      0.510603,
+      0.554601,
+      0.56198,
+      0.512823,
+      0.628256,
+      0.602852
+    ],
+    "rust": [
+      0.594506,
+      0.67566,
+      0.516336,
+      0.56689,
+      0.522758,
+      0.521214,
+      0.506271,
+      0.550419,
+      0.544762,
+      0.589279
+    ]
+  }
+}

@@ -1,0 +1,356 @@
+{
+  "schema": 2,
+  "suite": "robot",
+  "date_utc": "2026-12-26T00:07:01Z",
+  "workload": {
+    "arms": 128,
+    "steps": 10000,
+    "iterations": null,
+    "outputs": {
+      "blood-naive": "arms=128 steps=10000 checksum=1291680375058 collisions=68041",
+      "rust-naive": "arms=128 steps=10000 checksum=1291680375058 collisions=68041",
+      "cpp-naive": "arms=128 steps=10000 checksum=1291680375058 collisions=68041",
+      "blood-optimized": "arms=128 steps=10000 checksum=1291680375058 collisions=68041",
+      "rust-optimized": "arms=128 steps=10000 checksum=1291680375058 collisions=68041",
+      "cpp-optimized": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    }
+  },
+  "protocol": {
+    "rounds": 10,
+    "warmup_runs_per_implementation": 1,
+    "order": "rotating order with alternating reversal",
+    "metric": "CPU time (wait4 rusage), median of rounds, bootstrap 95% CI (seed 20261225)",
+    "cpu_affinity": 3,
+    "parity": "exact stdout match per implementation on every run; identical across implementations",
+    "load_average_before": [
+      2.51,
+      1.98,
+      1.0
+    ],
+    "load_average_after": [
+      1.1,
+      1.67,
+      0.95
+    ]
+  },
+  "environment": {
+    "os": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "distro": "Ubuntu 24.04.5 LTS",
+    "cpu": "AMD EPYC 9D25 126-Core Processor",
+    "python": "3.12.3",
+    "blood": "blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "clang": "Ubuntu clang version 23.1.8 (++20261201074025+07d1eed783f3-1~exp1~20261201194036.104)",
+    "glibc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39"
+  },
+  "provenance": {
+    "git_commit": "ed10d6cb8438d38537a96168563bf300fd0380d5",
+    "git_dirty": false,
+    "binary_sha256": {
+      "blood-naive": "07494fad6764188e7fbf6676df02ae97a03a3421df513b73f2f775d443cbeceb",
+      "rust-naive": "5275517f5b4b5fd60ed7c8d36e7626dee2890a2eb8e2bf9941cecd05d59cb262",
+      "cpp-naive": "c70ee1c705c61f042e675bd892b2700fe727e2ae0bdecab099efd37a4fadd242",
+      "blood-optimized": "83def4ffd49c90c7f58ed5b2fcdc112d8e86e80e24bbcf71d77cc27b5a24f0f0",
+      "rust-optimized": "97594260c5d44a53472ee502133140e7f4d20b26c638d072fe23f30531ec1c75",
+      "cpp-optimized": "f6310dfe810e58cb0ac2250e8e66d66844e028f31d59f7b852593033c071fe92"
+    },
+    "stripped_binary_bytes": {
+      "blood-naive": 134592,
+      "rust-naive": 347472,
+      "cpp-naive": 14568,
+      "blood-optimized": 132672,
+      "rust-optimized": 345712,
+      "cpp-optimized": 14472
+    },
+    "dynamic_trig_imports": {
+      "blood-naive": [],
+      "rust-naive": [
+        "cos",
+        "sincos"
+      ],
+      "cpp-naive": [
+        "cos",
+        "sincos"
+      ],
+      "blood-optimized": [],
+      "rust-optimized": [
+        "cos",
+        "sincos"
+      ],
+      "cpp-optimized": [
+        "cos",
+        "sincos"
+      ]
+    },
+    "build_flags": {
+      "blood": "BLOOD_CPU=native blood build --release --opt 3",
+      "rust": "rustc -C opt-level=3 -C overflow-checks=yes -C target-cpu=native",
+      "cpp": "g++ -O3 -march=native -std=c++17 -Wall -Wextra -ffp-contract=off"
+    }
+  },
+  "summary": {
+    "blood-naive": {
+      "cpu_median_s": 0.8164,
+      "cpu_median_ci95_s": [
+        0.8137,
+        0.8336
+      ],
+      "cpu_min_s": 0.8044,
+      "cpu_mean_s": 0.8234,
+      "cpu_stdev_s": 0.0155,
+      "wall_median_s": 1.1238,
+      "ratio_vs_base": 1.478,
+      "paired_vs_base": {
+        "median_ratio": 1.492,
+        "ci95": [
+          1.4477,
+          1.5189
+        ]
+      },
+      "output": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    },
+    "rust-naive": {
+      "cpu_median_s": 0.55,
+      "cpu_median_ci95_s": [
+        0.5459,
+        0.585
+      ],
+      "cpu_min_s": 0.5402,
+      "cpu_mean_s": 0.5626,
+      "cpu_stdev_s": 0.0231,
+      "wall_median_s": 0.7664,
+      "ratio_vs_base": 0.996,
+      "paired_vs_base": {
+        "median_ratio": 1.016,
+        "ci95": [
+          0.9758,
+          1.0596
+        ]
+      },
+      "output": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    },
+    "cpp-naive": {
+      "cpu_median_s": 0.5712,
+      "cpu_median_ci95_s": [
+        0.5607,
+        0.5789
+      ],
+      "cpu_min_s": 0.5412,
+      "cpu_mean_s": 0.5691,
+      "cpu_stdev_s": 0.0139,
+      "wall_median_s": 0.7921,
+      "ratio_vs_base": 1.034,
+      "paired_vs_base": {
+        "median_ratio": 1.032,
+        "ci95": [
+          0.9944,
+          1.0646
+        ]
+      },
+      "output": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    },
+    "blood-optimized": {
+      "cpu_median_s": 0.6523,
+      "cpu_median_ci95_s": [
+        0.6443,
+        0.6656
+      ],
+      "cpu_min_s": 0.6392,
+      "cpu_mean_s": 0.6554,
+      "cpu_stdev_s": 0.0139,
+      "wall_median_s": 0.8985,
+      "ratio_vs_base": 1.181,
+      "paired_vs_base": {
+        "median_ratio": 1.186,
+        "ci95": [
+          1.1544,
+          1.1999
+        ]
+      },
+      "output": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    },
+    "rust-optimized": {
+      "cpu_median_s": 0.5523,
+      "cpu_median_ci95_s": [
+        0.5421,
+        0.5639
+      ],
+      "cpu_min_s": 0.5327,
+      "cpu_mean_s": 0.556,
+      "cpu_stdev_s": 0.0179,
+      "wall_median_s": 0.7701,
+      "ratio_vs_base": 1.0,
+      "paired_vs_base": null,
+      "output": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    },
+    "cpp-optimized": {
+      "cpu_median_s": 0.547,
+      "cpu_median_ci95_s": [
+        0.5349,
+        0.555
+      ],
+      "cpu_min_s": 0.53,
+      "cpu_mean_s": 0.5462,
+      "cpu_stdev_s": 0.0129,
+      "wall_median_s": 0.7371,
+      "ratio_vs_base": 0.99,
+      "paired_vs_base": {
+        "median_ratio": 0.989,
+        "ci95": [
+          0.9625,
+          1.009
+        ]
+      },
+      "output": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    }
+  },
+  "raw_cpu_times_s": {
+    "blood-naive": [
+      0.830412,
+      0.85012,
+      0.804362,
+      0.815755,
+      0.849311,
+      0.813702,
+      0.815821,
+      0.817035,
+      0.813083,
+      0.824401
+    ],
+    "rust-naive": [
+      0.603356,
+      0.540192,
+      0.550361,
+      0.545937,
+      0.590017,
+      0.546391,
+      0.549582,
+      0.585016,
+      0.542029,
+      0.572981
+    ],
+    "cpp-naive": [
+      0.576277,
+      0.57361,
+      0.563315,
+      0.575658,
+      0.560727,
+      0.558593,
+      0.582095,
+      0.590644,
+      0.541216,
+      0.568776
+    ],
+    "blood-optimized": [
+      0.65372,
+      0.676392,
+      0.650751,
+      0.654869,
+      0.681973,
+      0.644266,
+      0.639195,
+      0.643086,
+      0.658794,
+      0.650832
+    ],
+    "rust-optimized": [
+      0.562432,
+      0.540561,
+      0.552465,
+      0.55215,
+      0.563863,
+      0.573809,
+      0.532695,
+      0.542137,
+      0.593084,
+      0.546997
+    ],
+    "cpp-optimized": [
+      0.57042,
+      0.534144,
+      0.550421,
+      0.547045,
+      0.547073,
+      0.537605,
+      0.563023,
+      0.547022,
+      0.534936,
+      0.530022
+    ]
+  },
+  "raw_wall_times_s": {
+    "blood-naive": [
+      1.164887,
+      1.183761,
+      1.079797,
+      1.108798,
+      1.16263,
+      1.108215,
+      1.132031,
+      1.115485,
+      1.224801,
+      1.113623
+    ],
+    "rust-naive": [
+      0.821966,
+      0.750134,
+      0.750509,
+      0.759211,
+      0.812402,
+      0.758324,
+      0.743064,
+      0.814922,
+      0.773584,
+      0.78825
+    ],
+    "cpp-naive": [
+      0.793176,
+      0.791019,
+      0.794772,
+      0.813226,
+      0.77681,
+      0.750269,
+      0.794973,
+      0.798677,
+      0.722913,
+      0.78213
+    ],
+    "blood-optimized": [
+      0.895886,
+      0.915178,
+      0.860064,
+      0.909547,
+      0.939923,
+      0.882473,
+      0.873425,
+      0.879441,
+      0.921351,
+      0.901083
+    ],
+    "rust-optimized": [
+      0.785922,
+      0.726625,
+      0.772099,
+      0.768087,
+      0.780854,
+      0.780699,
+      0.71703,
+      0.720778,
+      0.848346,
+      0.728082
+    ],
+    "cpp-optimized": [
+      0.784832,
+      0.71989,
+      0.761521,
+      0.735642,
+      0.732866,
+      0.73851,
+      0.796767,
+      0.762435,
+      0.721751,
+      0.713481
+    ]
+  }
+}

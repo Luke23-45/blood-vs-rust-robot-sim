@@ -1,53 +1,77 @@
 # blood-robot-sim
 
+*Is Blood faster than Rust? A 128-arm robot simulation says: not yet,
+18% behind optimized, and the ablation shows exactly why.*
+
 A six-joint robot arm simulation written in [Blood](https://blood-lang.org),
 Anomaly's new systems language, benchmarked against the same simulation in
-Rust and C++. Blood's pitch includes speed in Rust's class. People had
-posted B-trees, games, and hashing; I had not seen a robot simulation, so
-this repository builds one and measures it honestly, including the loss.
+Rust and C++. People had posted B-trees, games, and hashing; I had not
+seen a robot simulation, so this repository builds one and measures it
+honestly, including the loss.
+
+![Animated six-joint robot arm tracking its target, end-effector trail, obstacle circle](assets/robot-arm.gif)
+
+*Actual simulated trajectory (arm 0 of 128), rendered by
+`harness/animate.py` and verified against the benchmark binary's
+checksum before rendering.*
+
+> [!NOTE]
+> **Headline:** Blood optimized 0.65s vs Rust optimized 0.55s (paired
+> ratio 1.19x). Remove trig and Blood is at parity (0.98x). Isolated trig
+> throughput is only 1.03x slower, so the gap is trig cost inside the
+> simulation's dependency chain, not Blood's code generation.
 
 ## Result
 
-Measured 2026-12-25 (UTC), Blood 0.0.23, rustc 1.101.0, g++ 13.3, on a
-shared Ubuntu 24.04 VM (AMD EPYC). 128 arms, 10,000 physics steps each,
-7.68 million joint-steps. Every implementation prints the identical
-checksum, so all of them do the same work:
+Measured 2026-12-26 (UTC), Blood 0.0.23, rustc 1.101.0, g++ 13.3, on a
+shared Ubuntu 24.04 VM (AMD EPYC), Linux x86-64. 128 arms, 10,000 physics
+steps each, 7.68 million joint-steps. Every implementation prints the
+identical checksum:
 
 ```text
 arms=128 steps=10000 checksum=1291680375058 collisions=68041
 ```
 
-| Implementation | CPU median | vs Rust optimized |
-|---|---:|---:|
-| Blood naive | 0.819s | 1.50x |
-| Rust naive | 0.539s | 0.99x |
-| Blood optimized | 0.651s | 1.20x |
-| Rust optimized | 0.544s | 1.00x |
-| C++ naive | 0.537s | 0.99x |
+| Implementation | CPU median | 95% CI | vs Rust, same variant |
+|---|---:|---|---:|
+| Blood naive | 0.82s | 0.81-0.83 | 1.48x |
+| Rust naive | 0.55s | 0.55-0.59 | 1.00x |
+| C++ naive | 0.57s | 0.56-0.58 | 1.04x |
+| Blood optimized | 0.65s | 0.64-0.67 | 1.18x |
+| Rust optimized | 0.55s | 0.54-0.56 | 1.00x |
+| C++ optimized | 0.55s | 0.53-0.56 | 0.99x |
 
-![Bar chart of CPU time by implementation: Blood naive 0.819s, Rust naive 0.539s, Blood optimized 0.651s, Rust optimized 0.544s, C++ naive 0.537s](results/chart.png)
+![Bar chart: Blood naive 0.82s, Rust naive 0.55s, C++ naive 0.57s, Blood optimized 0.65s, Rust optimized 0.55s, C++ optimized 0.55s](assets/benchmark-chart.png)
 
 **Blood is not faster than Rust at this, yet.** Like-for-like, the naive
-port is 52% slower (0.819s vs 0.539s). Optimizing both sides (`sin_cos`,
-per-arm state in fixed arrays, arm-major loop) closes it to 20% slower
-(0.651s vs 0.544s). The optimization cut Blood's time by 21% and changed
-Rust's median by less than the noise, which suggests Rust's compiler was
-already doing equivalent work, though this benchmark does not isolate
-which change mattered. See [METHODOLOGY.md](METHODOLOGY.md).
+port is 48% slower and the optimized version 18% slower. The optimization
+cut Blood's time by 20%; Rust's median barely moved, suggesting its
+compiler was already doing equivalent work.
 
-Why the gap, most likely: this workload is mostly trigonometry. Rust and
-C++ call glibc `sincos`; the Blood binary does not link libm, so its trig
-is built in. The checksum agreement shows the implementations produce the
-same result at the reported resolution; it does not by itself prove trig
-accuracy in general.
+## Why: the ablation
 
-Binary size, stripped, from the same receipt: Blood optimized 135 KB,
-Rust optimized 346 KB, C++ naive 15 KB. Blood 0.0.23 is an early
-pre-alpha, first released 2026-12-22. Within 20% of Rust on a trig-heavy
-simulation at this stage is a strong starting point. Raw timings,
-environment, binary hashes, and build flags are in
-[results/2026-12-25/receipt.json](results/2026-12-25/receipt.json); the
-table above is transcribed from it and the chart is generated from it.
+Two extra experiments isolate the cause, each with its own receipt:
+
+| Experiment | Blood | Rust | Paired ratio |
+|---|---:|---:|---:|
+| Robot simulation, optimized | 0.652s | 0.552s | 1.19x |
+| Trig microbenchmark only | 0.678s | 0.657s | 1.03x |
+| Simulation with trig replaced by polynomial | 0.385s | 0.394s | 0.98x |
+
+Removing trig collapses the gap to parity, so Blood's code generation
+for the simulation logic is already in Rust's class. But isolated trig
+throughput is only 3% slower, so the in-simulation cost is trig latency
+inside the dependency chain (each joint's forward kinematics feeds the
+next), not raw trig throughput. Rust and C++ call glibc `sincos`; the
+Blood binary imports no trig symbols at all, its trig is built in. The
+receipts record the dynamic imports per binary so this is checkable.
+
+Binary size, stripped: Blood optimized 133 KB, Rust optimized 346 KB,
+C++ optimized 14 KB. Blood 0.0.23 is an early pre-alpha, first released
+2026-12-22. Full reasoning in [METHODOLOGY.md](METHODOLOGY.md); raw
+timings, environment, binary hashes, and build flags in the dated
+receipts under [results/](results/). Tables here are transcribed from
+those receipts; the chart is generated from one.
 
 ## The workload
 
@@ -55,30 +79,24 @@ Per arm, per 1 ms step, for each of six joints: sinusoidal target
 trajectory, PD controller, gravity torque, viscous damping, joint
 inertia, semi-implicit Euler integration with joint limits, forward
 kinematics, and an obstacle collision check on the end effector. The
-checksum accumulates end-effector position over every step, which makes
-it a parity gate: an implementation that skips work cannot match it.
-Equations, constants, and the CLI contract are specified in
+checksum accumulates end-effector position over every step, making it a
+parity gate. Equations, constants, CLI grammar, and caps are in
 [SPEC.md](SPEC.md). The model is robot-shaped math for benchmarking, not
 validated dynamics for a physical robot.
 
-Two variants for Blood and Rust, so the comparison is not one lucky or
-unlucky code shape:
-
-- **naive**: state in flat vectors, step-major loop, separate `sin`/`cos`.
-  This is the direct port. C++ is included in this variant only, as the
-  reference point.
-- **optimized**: per-arm state in fixed `[f64; 6]` arrays, arm-major loop,
-  `sin_cos`.
+Two variants per language: **naive** (flat state vectors, step-major,
+separate `sin`/`cos`) and **optimized** (per-arm fixed arrays, arm-major,
+`sin_cos`).
 
 ## Quickstart
 
-Prerequisites: Blood (version in [.blood-version](.blood-version),
-install from [anomalyco/blood](https://github.com/anomalyco/blood)), Rust
-(version in [rust-toolchain.toml](rust-toolchain.toml)), g++, Python
-3.11+, Clang 16+ on Linux for Blood builds, and matplotlib for the chart
+Linux x86-64. Prerequisites: Blood (version in
+[.blood-version](.blood-version), install from
+[anomalyco/blood](https://github.com/anomalyco/blood)), Rust (version in
+[rust-toolchain.toml](rust-toolchain.toml)), g++, Python 3.11+, Clang 16+
+for Blood builds, and matplotlib/Pillow for chart and animation
 (`pip install -r requirements.txt`). `blood`, `rustc`, and `g++` must be
-on `PATH`; `make check-versions` enforces the pins and runs as part of
-`make build`.
+on `PATH`; `make check-versions` enforces the pins.
 
 ```sh
 make reproduce   # test + bench + chart, end to end
@@ -87,63 +105,66 @@ make reproduce   # test + bench + chart, end to end
 Or step by step:
 
 ```sh
-make build       # check pins, five binaries into build/
-make verify      # parity gate: identical output, invalid input rejected
-make test        # Blood and Rust unit tests, then the parity gate
-make bench       # interleaved benchmark, writes a dated receipt
-make chart       # regenerate results/chart.png from that receipt
-./build/robot-blood-optimized 512 20000   # any size you like
+make build          # check pins, build all binaries into build/
+make verify         # parity gate: output and CLI behaviour identical
+make fuzz           # random-size parity across implementations
+make test           # unit tests + parity gate + fuzz
+make bench          # robot benchmark, timestamped receipt
+make bench-trig     # trig microbenchmark ablation
+make bench-control  # trig-free control ablation
+make chart          # chart from the latest robot receipt
+make animate        # verified trajectory animation
+./build/robot-blood-optimized 512 20000   # any size within SPEC caps
 ```
 
-`make bench` writes `results/<today-utc>/receipt.json` and never
-overwrites an older receipt. Compare your receipt against the committed
-one; do not expect identical seconds on different hardware.
+Each benchmark writes a timestamped receipt under `results/<date>/` and
+never overwrites an older one. Compare your receipt against the
+committed ones; do not expect identical seconds on different hardware.
 
 ## Layout
 
 ```text
 blood-robot-sim/
-├── SPEC.md                 equations, constants, CLI contract
+├── SPEC.md                 equations, constants, CLI grammar and caps
 ├── implementations/
-│   ├── blood-naive/        Blood, direct port (package.blood + main.blood)
-│   ├── blood-optimized/    Blood, sin_cos + fixed arrays
-│   ├── rust-naive/         Rust, direct port (single file, zero deps)
-│   ├── rust-optimized/     Rust, sin_cos + fixed arrays
-│   └── cpp/                C++ naive reference
+│   ├── blood-naive/  blood-optimized/
+│   ├── rust-naive/   rust-optimized/
+│   ├── cpp-naive/    cpp-optimized/
+│   ├── trig-blood/   trig-rust/   trig-cpp/      trig ablation
+│   └── control-blood/ control-rust/              trig-free control
 ├── harness/
-│   ├── common.py           implementation registry for the harness
-│   ├── verify.py           parity gate
-│   ├── bench.py            interleaved benchmark, writes the receipt
-│   └── chart.py            chart from the receipt, no hardcoded numbers
+│   ├── common.py           implementation registry
+│   ├── verify.py           parity gate (output + CLI behaviour)
+│   ├── fuzz_parity.py      random-size parity
+│   ├── bench.py            interleaved benchmark, writes receipts
+│   ├── chart.py            chart from a receipt, no hardcoded numbers
+│   └── animate.py          verified trajectory animation
+├── assets/                 hero animation, chart, social preview
 ├── tests/expected.json     exact expected output per workload size
-├── results/
-│   ├── chart.png
-│   └── 2026-12-25/receipt.json   environment, raw timings, hashes, sizes
-├── METHODOLOGY.md          fairness decisions and threats to validity
+├── results/                dated receipts: raw timings, hashes, sizes
+├── METHODOLOGY.md          fairness, protocol, threats to validity
 ├── Makefile                one entry point: make help
-├── requirements.txt        matplotlib, for the chart only
-├── .blood-version          Blood version pin (enforced by make)
-└── rust-toolchain.toml     Rust version pin (enforced by make)
+├── requirements.txt        matplotlib/Pillow, chart and animation only
+├── .blood-version          Blood pin, enforced by make
+└── rust-toolchain.toml     Rust pin, enforced by make
 ```
 
 Rust is built with `rustc` directly, not Cargo: zero dependencies, one
-file per implementation, and the exact flags stay visible in the Makefile
-instead of hiding in a profile. Blood packages are self-contained for the
-same reason, mirroring how `anomalyco/blood-benchmarks` structures its
-suites.
+file per implementation, exact flags visible in the Makefile. Blood
+packages are self-contained for the same reason, mirroring how
+`anomalyco/blood-benchmarks` structures its suites.
 
 ## Limitations
 
-- One workload, trig-heavy by design. It says nothing about Blood on
-  allocation, I/O, parsing, or compile-time speed.
-- Measured on a shared cloud VM, not bare metal. CPU time and interleaving
-  control for that, but small gaps are noise: Rust naive, Rust optimized,
-  and C++ naive medians are within about 1% of each other here and should
-  be read as tied. The 20% and 52% Blood gaps are far above that floor.
-- Blood is early pre-alpha with no backward compatibility before 1.0. This
-  code pins 0.0.23 and may not compile on the next release.
-- The physics model is a benchmark workload, not a validated robot
-  dynamics library. See SPEC.md for the simplifications.
+- One workload family, trig-heavy by design. It says nothing about Blood
+  on allocation, I/O, parsing, or compile-time speed.
+- Shared cloud VM, not bare metal. CPU time, rotation order, and paired
+  ratios control for that; the roughly 1-4% spread among Rust and C++
+  variants should be read as tied. The Blood gaps are far above it.
+- Blood is early pre-alpha with no backward compatibility before 1.0.
+  This code pins 0.0.23 and may not compile on the next release.
+- The physics model is a benchmark workload, not validated robot
+  dynamics. SPEC.md lists the simplifications.
 
 ## License
 

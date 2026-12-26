@@ -8,151 +8,154 @@ and disagree with evidence, not vibes.
 
 Blood, Anomaly's systems language, claims speed in Rust's class. Does that
 hold on a workload I had not seen posted yet: a robot arm simulation,
-dominated by floating-point trigonometry and small fixed-size state?
+dominated by floating-point trigonometry and small fixed-size state? And
+if it does not hold, which part is responsible?
+
+## Protocol at a glance
+
+| Item | Setting |
+|---|---|
+| Workload | 128 arms x 10,000 steps, 6 joints, 7.68M joint-steps |
+| Rounds | 1 warmup + 10 measured per implementation |
+| Order | rotating order with alternating reversal |
+| Metric | CPU time (wait4 rusage), median, bootstrap 95% CI |
+| Comparisons | paired per-round ratios with bootstrap CIs |
+| Affinity | pinned to one allowed CPU, recorded in receipt |
+| Parity | exact stdout match every run; identical across languages |
+| CLI | identical grammar/caps, exit 2 on invalid input, fuzz-tested |
+| Pins | Blood and Rust versions enforced by `make build` |
+| Receipt | timestamped, raw timings, hashes, sizes, flags, imports |
 
 ## Implementations
 
-Five binaries, one algorithm, specified in [SPEC.md](SPEC.md). The Blood
-and Rust code are line-for-line ports of each other within each variant;
-the C++ reference follows the naive shape. Constants and integration order
-are identical. Checksum accumulation order differs between variants
-(step-major in naive, arm-major in optimized), and floating-point addition
-is not associative, so checksum agreement across variants is agreement at
-the truncated resolution, verified by the parity gate on every run rather
-than guaranteed by construction.
+Six robot binaries, one algorithm, specified in [SPEC.md](SPEC.md):
+naive and optimized variants in Blood, Rust, and C++. Code is
+line-for-line within each variant. Constants and integration order are
+identical. Checksum accumulation order differs between variants
+(step-major naive, arm-major optimized), and floating-point addition is
+not associative, so checksum agreement across variants is agreement at
+the truncated resolution, verified by the parity gate and fuzz parity
+over random sizes, not guaranteed by construction.
 
-- **naive**: flat state vectors for all arms, step-major loop, separate
-  `sin` and `cos`.
-- **optimized**: per-arm `[f64; 6]` state, arm-major loop, `sin_cos`.
+Two ablations isolate the mechanism:
 
-Both variants exist because a single code shape can flatter either
-compiler. Reporting only the optimized pair would hide that the direct
-port, which is what most people write first, is 52% slower in Blood
-(0.819s vs Rust naive 0.539s in the committed receipt). Reporting only the
-naive pair would hide that Blood responds well to the standard
-optimization. C++ is naive-only and labelled as such everywhere; its
-median ties Rust naive, which is the sanity check on the baseline.
+- **trig**: the optimized variant's trig pattern alone, two `sin_cos`
+  and one `cos` per iteration, 10M iterations, angles in [0, 20).
+- **control**: the optimized simulation with every trig call replaced by
+  an identical polynomial approximation in Blood and Rust.
 
 ## Fairness decisions
 
 - **Same optimization level.** Blood `--release --opt 3`, Rust
   `-C opt-level=3`, C++ `-O3`.
 - **Overflow checks matched.** Blood release builds keep integer overflow
-  checks. Rust therefore builds with `-C overflow-checks=yes`, per Blood's
-  own perf guide. Without this, Rust would get a small unfair edge on
-  index arithmetic.
+  checks, so Rust builds with `-C overflow-checks=yes`, per Blood's own
+  perf guide.
+- **FP contraction off for C++.** g++ defaults to `-ffp-contract=fast`,
+  enabling FMA fusion Rust does not get without intrinsics. The Makefile
+  passes `-ffp-contract=off` so C++ does not win by a flag.
 - **Native CPU for everyone.** `BLOOD_CPU=native`, Rust
-  `-C target-cpu=native`, C++ `-march=native`. Comparing native Rust
-  against generic Blood would be rigged, and the reverse would be too.
-- **No LTO.** The headline numbers use each toolchain's default release
-  linking, the configuration a user gets without extra flags.
-- **No unsafe, no FFI, no hand-written intrinsics** in any implementation.
-  Calling glibc `sincos` from Blood through FFI would probably close much
-  of the gap, but that measures glibc, not Blood.
-- **Parity gate before timing.** `make verify` requires byte-identical
-  stdout from every binary at two workload sizes, checks that invalid
-  input is rejected with exit code 2 in every implementation, and the
-  harness aborts if any timed run disagrees. The checksum accumulates
-  end-effector position every step, so skipping work changes it.
-- **Toolchain pins enforced.** `make build` fails if `blood --version`
-  does not match `.blood-version` or `rustc --version` does not match
-  `rust-toolchain.toml`.
+  `-C target-cpu=native`, C++ `-march=native`. These may resolve to
+  different ISA levels per compiler; that is disclosed, not hidden, and
+  the receipt records the CPU model.
+- **No LTO, no unsafe, no FFI, no intrinsics.** Default release linking,
+  the configuration a user gets. Calling glibc `sincos` from Blood
+  through FFI would measure glibc, not Blood.
+- **Parity gate before timing.** Byte-identical stdout at fixed sizes,
+  identical CLI grammar and caps with exit code 2, empty stdout, and
+  stderr on invalid input (a crash fails, it does not count as
+  rejection), plus fuzz parity over random sizes. The harness aborts if
+  any timed run's output changes.
+- **Toolchain pins enforced** with exact version matching in
+  `make check-versions`, which `make build` depends on.
 
-## Measurement protocol
+## Measurement
 
-- Workload: 128 arms x 10,000 steps, chosen so one run takes roughly half
-  a second: long enough that process startup is negligible, short enough
-  for ten rounds without thermal or quota drift dominating.
-- One warmup run per implementation, then ten measured rounds. The harness
-  requires an even round count.
-- Round order reverses each round (ABBA-style). With an even count, each
-  implementation runs the same number of rounds in each position, so a
-  machine that gets slower over time does not systematically favour one
-  side.
-- Each run is pinned to CPU 0 where the OS supports affinity. The
-  simulation is single-threaded in every implementation; parallelism
-  would measure thread pools, not the language.
-- Reported time is **CPU time** from `wait4` rusage, not wall time. The
-  measurement machine is a shared VM that throttles; wall time there
-  counts scheduler pauses as if they were work. CPU time counts only work
-  done. Wall medians are recorded in the receipt for transparency.
-- Headline statistic is the median of ten rounds. Min, mean, and sample
-  standard deviation are in the receipt. In the committed receipt,
-  standard deviations are 0.008-0.017s on 0.54-0.82s medians. The 20% and
-  52% Blood gaps are far above that spread; the roughly 1% spread among
-  Rust naive, Rust optimized, and C++ naive is not, and those three
-  should be read as tied.
+Workload size makes one run roughly half a second: startup is a small
+fraction, and ten rounds finish before drift dominates. Order rotates
+each round with alternating reversal, balancing position across
+implementations. Each run is pinned to the highest-numbered allowed CPU
+(CPU 0 often carries interrupt load); the chosen CPU is in the receipt.
+
+Reported time is CPU time, not wall time. On a shared VM, wall time
+counts scheduler pauses as work; CPU time excludes descheduling, though
+frequency scaling and SMT contention can still stretch it. Wall medians
+are recorded alongside. Headline statistic is the median of ten rounds
+with a deterministic bootstrap 95% CI; comparisons use paired per-round
+ratios, which cancel time-varying machine load better than
+ratio-of-medians.
 
 ## Environment and provenance
 
-The receipt records, at run time: date, OS, CPU model, load average,
-Python, Blood, rustc, g++, Clang, and glibc versions, the git commit, the
-SHA-256 of each timed binary, stripped binary sizes, build flags, and
-every raw CPU and wall timing. The committed receipt
-(`results/2026-12-25/receipt.json`) is from a shared Ubuntu 24.04 VM on
-AMD EPYC, Blood 0.0.23, rustc 1.101.0, g++ 13.3.
+Receipts record date, distro, OS, CPU model, load average before and
+after, tool versions, git commit and dirty flag (tracked changes only),
+SHA-256 of each timed binary, stripped sizes, actual build flags passed
+from the Makefile, dynamic trig imports per binary, and every raw
+timing. Committed receipts under `results/2026-12-26/` are from a shared
+Ubuntu 24.04 VM on AMD EPYC, Blood 0.0.23, rustc 1.101.0, g++ 13.3,
+measured from a clean tree.
 
-This is an exploratory measurement: good enough to establish a 20% gap on
-this workload, not a bare-metal record. It does not meet the stricter
-gates of `anomalyco/blood-benchmarks` (load limits, A/A controls), and
-does not claim to. Rerunning on quiet hardware is the obvious next step,
-and `make bench` makes that one command. Each run writes its own dated
-receipt under `results/`; older receipts are never overwritten.
+This is an exploratory measurement, not a bare-metal record. It does not
+meet the stricter gates of `anomalyco/blood-benchmarks` (load limits,
+A/A controls) and does not claim to. `make bench` reruns it anywhere;
+each run writes a timestamped receipt and never overwrites history.
 
-## Why Blood is slower here
+## Why Blood is slower here: measured, not guessed
 
-What the evidence supports, and where it stops:
+| Experiment | Blood | Rust | Paired ratio (95% CI) |
+|---|---:|---:|---:|
+| Robot optimized | 0.652s | 0.552s | 1.19x (1.15-1.20) |
+| Trig only | 0.678s | 0.657s | 1.03x (1.02-1.05) |
+| Trig-free control | 0.385s | 0.394s | 0.98x (0.95-1.03) |
 
-1. The Blood binary does not link libm (`ldd` shows no libm; the receipt
-   records binary hashes so this can be checked against the exact
-   binaries timed). Rust and C++ binaries import `sincos` and `cos` from
-   glibc. Blood's trigonometry is implemented in Blood itself.
-2. The workload is trig-dominated: the optimized variant makes three trig
-   calls per joint-step, roughly 23 million calls in the headline run.
-3. The optimized variant changed three things at once (loop order, state
-   layout, `sin_cos`) and cut Blood's median time by 21%, while Rust's
-   median moved by less than the noise. Without an ablation, which change
-   mattered is not established; the pattern is consistent with Rust's
-   compiler already performing equivalent transformations.
+Three conclusions the data supports:
 
-The most likely explanation is that Blood's built-in trig is slower than
-glibc's `sincos`, and the rest of the simulation code is broadly
-comparable. That is an inference, not a measurement: this benchmark has no
-trig-free control workload to separate code generation from trig
-throughput, and no profiler data is committed. The checksum agreement
-shows the implementations agree at the reported resolution on this
-trajectory; it does not establish trig accuracy in general.
+1. **Code generation is at parity.** Without trig, Blood matches Rust
+   (0.98x, CI includes 1). The simulation logic, bounds checks, and
+   loops are not the problem.
+2. **Trig throughput is close.** Isolated `sin_cos`/`cos` over the
+   robot's angle range is 3% slower in Blood, with identical checksums.
+3. **Trig in context is the gap.** In the simulation, each joint's
+   forward kinematics feeds the next joint, so trig latency sits on the
+   dependency chain and cannot pipeline away the way independent
+   microbenchmark calls can. A 3% throughput gap becoming an 18%
+   simulation gap is consistent with latency, call overhead, or lack of
+   inlining of Blood's built-in trig. Distinguishing those needs
+   profiler or compiler-internals data this benchmark does not have.
+
+Rust and C++ binaries import `sincos` and `cos` from glibc; Blood
+binaries import no trig symbols. That is recorded per binary in the
+receipts, not asserted from memory.
 
 ## Threats to validity
 
-- **One workload.** Trig-heavy, allocation-free, single-threaded. Blood
-  may win or lose by more elsewhere.
-- **Shared VM.** Controlled as described, not eliminated. Absolute seconds
-  will differ on your machine; ratios should be similar on x86-64 Linux.
-  Medians moved by about 2% between repeat sessions on this VM, which is
-  why small gaps are reported as ties.
+- **One workload family.** Trig-heavy, allocation-free, single-threaded.
+  Blood may win or lose by more elsewhere.
+- **Shared VM.** Controlled as described, not eliminated. Absolute
+  seconds will differ on your machine; small gaps (Rust vs C++ variants)
+  should be read as tied.
 - **Pre-alpha compiler.** Blood 0.0.23, first released 2026-12-22,
-  measured 2026-12-25. These numbers expire quickly and are pinned to
-  that version on purpose.
-- **Author bias.** The author wanted Blood to be fast; it is the more
-  interesting headline. The parity gate, matched flags, enforced pins,
-  and committed raw timings exist so that preference cannot move the
-  numbers.
-- **Model realism.** The arm model is a plausible benchmark workload, not
-  identified dynamics for a physical robot. It measures language speed on
-  robot-shaped math, not control quality. SPEC.md lists the
-  simplifications.
+  measured 2026-12-26. Numbers expire quickly and are pinned on purpose.
+- **Author bias.** The author wanted Blood to be fast. Parity gates,
+  matched flags, enforced pins, ablations, and committed raw timings
+  exist so that preference cannot move the numbers. The first version of
+  this analysis blamed trig throughput; the ablation proved that wrong,
+  and the correction is in the repo history.
+- **Model realism.** Robot-shaped math, not identified dynamics for a
+  physical robot. SPEC.md lists the simplifications.
+- **Platform.** Linux x86-64. The harness uses fork/wait4/affinity, and
+  expected checksums assume glibc-class trig accuracy at the reported
+  resolution.
 
 ## Reproducing
 
 ```sh
-pip install -r requirements.txt   # matplotlib, for the chart
-make reproduce
+pip install -r requirements.txt   # matplotlib/Pillow, chart + animation
+make reproduce                    # test + bench + chart
+make bench-trig && make bench-control
 ```
 
-builds all five binaries (enforcing the toolchain pins), runs unit tests
-and the parity gate, benchmarks into a new dated receipt under
-`results/`, and regenerates the chart from that receipt. The chart is
-generated from receipt data with no hardcoded numbers; the README table
-is transcribed from the committed receipt. If your receipt disagrees with
-the committed one, your receipt is the truth about your machine.
+The chart and animation are generated from receipt/trajectory data with
+no hardcoded numbers; README tables are transcribed from the committed
+receipts. If your receipt disagrees with the committed one, your receipt
+is the truth about your machine.
