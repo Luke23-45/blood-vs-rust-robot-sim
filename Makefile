@@ -38,7 +38,7 @@ BINARIES := $(ROBOT_BINARIES) $(ABLATION_BINARIES)
 
 .DELETE_ON_ERROR:
 .PHONY: help check-versions build verify fuzz test bench bench-trig \
-	bench-control bench-chain bench-aa scaling chart animate reproduce clean
+	bench-control bench-chain bench-aa scaling chart animate video reproduce clean
 help:
 	@echo "make build         check pins, build all binaries into build/"
 	@echo "make verify        parity gate: identical output and CLI behaviour"
@@ -165,6 +165,9 @@ chart:
 
 animate: build
 	$(PYTHON) harness/animate.py
+
+video: build
+	$(PYTHON) harness/video.py
 
 reproduce: test bench chart
 

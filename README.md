@@ -120,6 +120,7 @@ make bench-aa       # A/A noise control
 make scaling        # ratio across workload sizes
 make chart          # chart from the latest robot receipt
 make animate        # verified trajectory animation
+make video          # 12s benchmark story video
 ./build/robot-blood-optimized 512 20000   # any size within SPEC caps
 ```
 
