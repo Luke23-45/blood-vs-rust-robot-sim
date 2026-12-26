@@ -1,4 +1,4 @@
-# blood-robot-sim
+# blood-vs-rust-robot-sim
 
 *Is Blood faster than Rust? A 128-arm robot simulation says: not yet,
 18% behind optimized, and the ablation shows exactly why.*
@@ -42,6 +42,12 @@ arms=128 steps=10000 checksum=1291680375058 collisions=68041
 | C++ optimized | 0.55s | 0.53-0.56 | 0.99x |
 
 ![Bar chart: Blood naive 0.82s, Rust naive 0.55s, C++ naive 0.57s, Blood optimized 0.65s, Rust optimized 0.55s, C++ optimized 0.55s](assets/benchmark-chart.png)
+
+**Watch the 12-second benchmark story** (hook, graph, ablations, conclusion):
+
+[![Benchmark video poster: Blood vs Rust vs C++ robot simulation results](assets/social-preview.png)](assets/benchmark-video.mp4)
+
+[▶ assets/benchmark-video.mp4](assets/benchmark-video.mp4)
 
 **Blood is not faster than Rust at this, yet.** Like-for-like, the naive
 port is 48% slower and the optimized version 18% slower. The optimization
