@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render assets/benchmark-video.mp4: the benchmark story in 10 seconds.
+"""Render assets/benchmark-video.mp4: the benchmark story in 12 seconds.
 
 Scenes: title, the actual simulated arm trajectory (verified against
 the benchmark binary, same gate as animate.py), animated result bars
@@ -62,9 +62,9 @@ def scene_hook(t, frames):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     def px(x, y):
-        return (180 + (x + 0.4) / 2.3 * 700, 820 - (y + 0.3) / 2.0 * 600)
+        return (220 + (x + 0.4) / 2.3 * 600, 700 - (y + 0.3) / 2.0 * 520)
     ox, oy = px(1.25, 0.65)
-    r = 0.2 / 2.3 * 700
+    r = 0.2 / 2.3 * 600
     d.ellipse([ox - r, oy - r, ox + r, oy + r], outline=GREY, width=3)
     idx = min(len(frames) - 1, int(t / 2.5 * len(frames)))
     trail = [px(f[0][-1][0], f[0][-1][1])
@@ -79,7 +79,7 @@ def scene_hook(t, frames):
     tx, ty = pts[-1]
     d.ellipse([tx - 18, ty - 18, tx + 18, ty + 18],
               fill=RED if hit else (243, 156, 18))
-    d.text((180, 950), "end-effector trail · obstacle collision",
+    d.text((180, 990), "end-effector trail · obstacle collision",
            font=font(30), fill=GREY)
     x = 1080
     d.text((x, 300), "Blood vs Rust vs C++", font=font(72, True), fill=WHITE)
@@ -96,7 +96,7 @@ def scene_graph(t, summary):
     d = ImageDraw.Draw(img)
     d.text((140, 60), "Robot simulation, CPU seconds (median of 10)",
            font=font(52, True), fill=WHITE)
-    d.text((140, 135), "Lower is better. Same checksum everywhere.",
+    d.text((140, 135), "Lower is faster. Identical output everywhere.",
            font=font(34), fill=GREY)
     rows = [("Blood naive", "blood-naive", RED),
             ("Rust naive", "rust-naive", ORANGE),
@@ -116,21 +116,28 @@ def scene_graph(t, summary):
         h = v * scale * ease(t / 0.45)
         x = 170 + i * slot + (50 if i >= 3 else 0)
         d.rounded_rectangle([x, base_y - max(h, 18), x + 170, base_y], 8, fill=color)
-        d.text((x - 5, base_y - h - 55), f"{v:.3f}s",
+        val = f"{v:.3f}s"
+        vw = d.textlength(val, font=font(36, True))
+        d.text((x + 85 - vw / 2, base_y - h - 55), val,
                font=font(36, True), fill=WHITE)
-        words = label.split()
-        d.text((x, base_y + 22), words[0], font=font(34), fill=WHITE)
-        d.text((x, base_y + 66), words[1], font=font(30), fill=GREY)
+        name = label.split()[0]
+        nw = d.textlength(name, font=font(34))
+        d.text((x + 85 - nw / 2, base_y + 22), name, font=font(34),
+               fill=WHITE)
     for i, rust in ((0, "rust-naive"), (3, "rust-optimized")):
         key = rows[i][1]
         ratio = summary[key]["cpu_median_s"] / summary[rust]["cpu_median_s"]
         x = 170 + i * slot + (50 if i >= 3 else 0)
         if t > 0.5:
-            d.text((x, 195), f"{ratio:.2f}x Rust", font=font(38, True),
-                   fill=RED)
-    d.text((170, 1025), "Naive (step-major, sin/cos)", font=font(30), fill=GREY)
-    d.text((1010, 1025), "Optimized (arm-major, sin_cos)", font=font(30),
-           fill=GREY)
+            v = summary[key]["cpu_median_s"]
+            label_r = f"+{(ratio - 1.0) * 100:.0f}% ({ratio:.2f}x)"
+            rw = d.textlength(label_r, font=font(38, True))
+            d.text((x + 85 - rw / 2, base_y - v * scale - 115), label_r,
+                   font=font(38, True), fill=RED)
+    for text_g, cx in (("Naive (step-major, sin/cos)", 580),
+                       ("Optimized (arm-major, sin_cos)", 1430)):
+        gw = d.textlength(text_g, font=font(30))
+        d.text((cx - gw / 2, 990), text_g, font=font(30), fill=GREY)
     return img
 
 
@@ -187,8 +194,8 @@ def main() -> int:
         ["paired_vs_base"]["median_ratio"],
     }
     scenes = [(2.5, lambda t: scene_hook(t, frames)),
-              (3.0, lambda t: scene_graph(t, robot)),
-              (2.5, lambda t: scene_ablation(t, ratios)),
+              (4.0, lambda t: scene_graph(t, robot)),
+              (3.5, lambda t: scene_ablation(t, ratios)),
               (2.0, lambda t: scene_end(t))]
     out = ROOT / "assets" / "benchmark-video.mp4"
     proc = subprocess.Popen(
@@ -203,12 +210,11 @@ def main() -> int:
         for i in range(int(duration * FPS)):
             t = i / FPS
             img = render(t)
-            fade_in = ease(t / 0.3) if si > 0 else 1.0
+            fade_in = ease(t / 0.15) if si > 0 else 1.0
             if fade_in < 1.0:
                 img = fade(img, fade_in)
-            if si < len(scenes) - 1 and t > duration - 0.3:
-                nxt = scenes[si + 1][1](0.0)
-                img = Image.blend(img, nxt, ease((t - duration + 0.3) / 0.3))
+            if si < len(scenes) - 1 and t > duration - 0.15:
+                img = fade(img, 1.0 - ease((t - duration + 0.15) / 0.15))
             proc.stdin.write(img.tobytes())
     proc.stdin.close()
     proc.wait()
