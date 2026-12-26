@@ -88,9 +88,9 @@ def main() -> int:
     ax.yaxis.grid(True, color="#30363d", linewidth=0.6)
     ax.set_axisbelow(True)
     ax.set_title("Blood vs Rust: 6-joint robot arm simulation",
-                 color="white", fontsize=17, weight="bold", pad=28,
+                 color="white", fontsize=17, weight="bold", pad=34,
                  loc="left")
-    fig.text(0.07, 0.92,
+    fig.text(0.07, 0.885,
              f"{workload.get('arms')} arms x "
              f"{workload.get('steps', 0):,} steps, identical checksum, "
              f"CPU seconds, median of {rounds}, whiskers = stdev",

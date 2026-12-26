@@ -279,7 +279,8 @@ def main() -> int:
         print(f"| {LABELS[name]} | {median:.3f}s | "
               f"{ci[0]:.3f}-{ci[1]:.3f} | {ratio} |")
 
-    dirty = tool_version(["git", "status", "--porcelain"])
+    dirty = tool_version(["git", "status", "--porcelain",
+                          "--untracked-files=no"])
     receipt = {
         "schema": 2,
         "suite": args.suite,
