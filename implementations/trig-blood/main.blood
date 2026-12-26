@@ -1,7 +1,7 @@
 // Trigonometry microbenchmark, Blood implementation.
 //
 // Ablation for the robot simulation: the same trig pattern per iteration
-// (two sin_cos calls and one cos, angles in the robot's range), with no
+// (two sin_cos calls and one cos, base angles in [0, 20) radians), with no
 // simulation logic around it. If Blood's robot-sim gap is trig, it should
 // show up here in isolation; if it does not, the gap is elsewhere.
 //

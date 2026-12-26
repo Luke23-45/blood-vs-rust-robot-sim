@@ -4,7 +4,9 @@
 // replaced by the same cheap polynomial approximation in both languages.
 // If Blood's gap survives without trig, trig was never the cause.
 //
-// Model, per arm and per 1 ms step: sinusoidal joint targets, PD control,
+// Model as the optimized robot simulation, except every trig call
+// (sinusoidal targets, gravity, forward kinematics) uses the polynomial
+// approximation below. Per arm and per 1 ms step: PD control,
 // gravity torque, viscous damping, semi-implicit Euler integration, joint
 // limits, forward kinematics, and an obstacle collision check on the end
 // effector. The checksum accumulates end-effector position over every step,
@@ -12,7 +14,7 @@
 //
 // Usage: [ARMS] [STEPS]   (defaults: 128 arms, 10000 steps)
 
-namespace robot_sim
+namespace control_bench
 
 fn sin_approx(a: f64) -> f64 {
     let x: f64 = a - 6.283185307179586 * std.f64.floor(a / 6.283185307179586 + 0.5)
@@ -142,8 +144,8 @@ test "small simulation is deterministic" {
 }
 
 test "known checksum" {
-    // Cross-checked against the Rust and C++ implementations.
+    // Cross-checked against the other control implementation.
     let (checksum, collisions) = simulate(4, 100)
-    assert checksum != 0
-    assert collisions >= 0
+    assert checksum == 665196513
+    assert collisions == 1
 }

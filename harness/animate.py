@@ -7,7 +7,7 @@ then renders. The animation is therefore evidence, not decoration: if
 the Python replica drifted from the benchmark code, this script fails
 instead of producing a pretty lie.
 
-Outputs assets/robot-arm.gif and assets/robot-arm.png (first frame).
+Outputs assets/robot-arm.gif and assets/robot-arm.png (mid-pose frame).
 Requires matplotlib and Pillow (requirements.txt).
 """
 
@@ -150,7 +150,7 @@ def render(frames) -> None:
 
     assets = ROOT / "assets"
     assets.mkdir(exist_ok=True)
-    # Static first frame: mid-pose, for places GIFs do not animate.
+    # Static frame: mid-pose, for places GIFs do not animate.
     update(frames[len(frames) // 3])
     fig.savefig(assets / "robot-arm.png",
                 facecolor=fig.get_facecolor(), bbox_inches="tight")

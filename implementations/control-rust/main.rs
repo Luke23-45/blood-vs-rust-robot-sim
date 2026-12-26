@@ -4,7 +4,9 @@
 //! replaced by the same cheap polynomial approximation in both languages.
 //! If Blood's gap survives without trig, trig was never the cause.
 //!
-//! Model, per arm and per 1 ms step: sinusoidal joint targets, PD control,
+//! Model as the optimized robot simulation, except every trig call
+// (sinusoidal targets, gravity, forward kinematics) uses the polynomial
+// approximation below. Per arm and per 1 ms step: PD control,
 //! gravity torque, viscous damping, semi-implicit Euler integration, joint
 //! limits, forward kinematics, and an obstacle collision check on the end
 //! effector. The checksum accumulates end-effector position over every step,
@@ -187,7 +189,7 @@ mod tests {
 
     #[test]
     fn known_checksum() {
-        // Cross-checked against the Blood and C++ implementations.
-        assert_ne!(simulate(4, 100).0, 0);
+        // Cross-checked against the Blood control implementation.
+        assert_eq!(simulate(4, 100), (665196513, 1));
     }
 }

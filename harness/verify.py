@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parity gate: every robot implementation must behave identically.
+"""Parity gate: every implementation must behave identically.
 
 Checks, for each built binary:
 - exact stdout (including trailing newline) and empty stderr on the
@@ -17,7 +17,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import BIN_DIR, IMPLEMENTATIONS, ROOT  # noqa: E402
+from common import (BIN_DIR, CHAIN_IMPLEMENTATIONS, CONTROL_IMPLEMENTATIONS,
+                    IMPLEMENTATIONS, ROOT, TRIG_IMPLEMENTATIONS)  # noqa: E402
 
 INVALID_CASES = [
     ("arms=0", [b"0", b"100"]),
@@ -76,6 +77,44 @@ def main() -> int:
                 failures += 1
             else:
                 print(f"ok   {name} rejects {label}")
+    # Ablation suites: identical CLI grammar and cross-language parity.
+    ablation_suites = [
+        ("trig", TRIG_IMPLEMENTATIONS, [b"100000"],
+         [(b"0",), (b"-1",), (b"+4",), (b"abc",), (b"1000000001",),
+          (b"\xff",), (b"10", b"extra")]),
+        ("chain", CHAIN_IMPLEMENTATIONS, [b"100000"],
+         [(b"0",), (b"-1",), (b"+4",), (b"abc",), (b"1000000001",),
+          (b"\xff",), (b"10", b"extra")]),
+        ("control", CONTROL_IMPLEMENTATIONS, [b"4", b"100"],
+         [tuple(argv) for _, argv in INVALID_CASES]),
+    ]
+    for suite, implementations, valid_argv, invalid in ablation_suites:
+        outputs = set()
+        for name, filename in implementations.items():
+            binary = BIN_DIR / filename
+            if not binary.exists():
+                print(f"FAIL {suite}/{name}: missing binary {binary}")
+                failures += 1
+                continue
+            result = run(binary, valid_argv)
+            if result.returncode != 0 or result.stderr != b"":
+                print(f"FAIL {suite}/{name}: valid run exit "
+                      f"{result.returncode} stderr {result.stderr!r}")
+                failures += 1
+            outputs.add(result.stdout)
+            for argv in invalid:
+                result = run(binary, list(argv))
+                if result.returncode != 2 or result.stdout != b"" \
+                        or result.stderr == b"":
+                    print(f"FAIL {suite}/{name}: invalid {argv} exit "
+                          f"{result.returncode}")
+                    failures += 1
+        if len(outputs) != 1:
+            print(f"FAIL {suite}: outputs disagree {outputs}")
+            failures += 1
+        else:
+            print(f"ok   {suite} suite agrees: "
+                  f"{outputs.pop().decode().strip()}")
     if failures:
         print(f"\n{failures} failure(s)")
         return 1

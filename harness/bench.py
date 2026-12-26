@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Benchmark harness: interleaved runs, CPU time, parity-checked.
 
-Suites: robot (the simulation), trig (trig-only ablation), control
-(trig-free simulation). Method, see METHODOLOGY.md:
+Suites: robot (the simulation), trig (trig throughput), chain
+(dependent-chain trig latency), control (trig-free simulation). Method, see METHODOLOGY.md:
 - one warmup run per implementation, output checked for parity
 - measured rounds rotate the implementation order (Latin-square style)
   so position in the round is balanced across implementations
@@ -10,7 +10,7 @@ Suites: robot (the simulation), trig (trig-only ablation), control
   chosen CPU is recorded in the receipt
 - reported time is CPU time from wait4 rusage, not wall time
 - every run's stdout must match the warmup line for that implementation,
-  and robot/control suites must agree across implementations exactly
+  and every suite must agree across implementations exactly
 - the receipt records environment, provenance (git commit and dirty
   flag, binary hashes, stripped sizes, actual build flags from the
   Makefile via environment, dynamic trig imports), raw timings, and
@@ -125,7 +125,7 @@ def stripped_size(binary: Path) -> int | None:
             path.unlink(missing_ok=True)
 
 
-def trig_imports(binary: Path) -> list[str]:
+def trig_imports(binary: Path) -> list[str] | None:
     """Dynamic symbols for trig functions, so libm claims are checkable."""
     try:
         out = subprocess.run(["nm", "-D", str(binary)], capture_output=True,
@@ -138,7 +138,7 @@ def trig_imports(binary: Path) -> list[str]:
                     found.append(symbol)
         return sorted(set(found))
     except (OSError, subprocess.TimeoutExpired):
-        return []
+        return None  # unknown, distinct from "no trig imports"
 
 
 def cpu_model() -> str | None:
@@ -230,7 +230,7 @@ def main() -> int:
         _, _, out = run_once(BIN_DIR / implementations[name], argv, cpu)
         outputs[name] = out
         print(f"warmup {name}: {out}")
-    if args.suite in ("robot", "control"):
+    if True:  # every suite must agree across implementations
         distinct = set(outputs.values())
         if len(distinct) != 1:
             print(f"PARITY FAIL across implementations: {outputs}")
@@ -306,9 +306,8 @@ def main() -> int:
             "metric": "CPU time (wait4 rusage), median of rounds, "
                       "bootstrap 95% CI (seed 20261225)",
             "cpu_affinity": cpu,
-            "parity": "exact stdout match per implementation on every run"
-                      + ("; identical across implementations"
-                         if args.suite in ("robot", "control") else ""),
+            "parity": "stdout match per implementation on every run; "
+                      "identical across implementations",
             "load_average_before": load_before,
             "load_average_after": [round(x, 2) for x in os.getloadavg()],
         },
@@ -325,7 +324,7 @@ def main() -> int:
         },
         "provenance": {
             "git_commit": tool_version(["git", "rev-parse", "HEAD"]),
-            "git_dirty": bool(dirty),
+            "git_dirty": (bool(dirty) if dirty is not None else None),
             "binary_sha256": {
                 name: hashlib.sha256(
                     (BIN_DIR / implementations[name]).read_bytes()

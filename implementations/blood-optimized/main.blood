@@ -1,4 +1,4 @@
-// Six-joint robot arm simulation, Blood implementation.
+// Six-joint robot arm simulation, Blood optimized implementation.
 //
 // Model, per arm and per 1 ms step: sinusoidal joint targets, PD control,
 // gravity torque, viscous damping, semi-implicit Euler integration, joint
@@ -8,7 +8,7 @@
 //
 // Usage: [ARMS] [STEPS]   (defaults: 128 arms, 10000 steps)
 
-namespace robot_sim
+namespace robot_optimized
 
 pub fn simulate(arms: u64, steps: u64) -> (i64, u64) {
     let dt: f64 = 0.001

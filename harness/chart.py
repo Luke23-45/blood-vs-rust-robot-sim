@@ -58,8 +58,11 @@ def main() -> int:
     fig.patch.set_facecolor("#0d1117")
     ax.set_facecolor("#0d1117")
     positions = list(range(len(names)))
-    # Visual gap between naive and optimized groups.
-    positions = [p + (0.6 if p >= 3 else 0) for p in positions]
+    # Visual gap between naive and optimized groups, when both exist.
+    if "blood-optimized" in names and "blood-naive" in names:
+        split = names.index("blood-optimized")
+        positions = [p + (0.6 if i >= split else 0)
+                     for i, p in enumerate(positions)]
     for pos, name, value, err in zip(positions, names, values, errors):
         color, alpha = COLORS[name]
         ax.bar(pos, value, yerr=err, capsize=5, width=0.66,
@@ -92,7 +95,8 @@ def main() -> int:
                  loc="left")
     fig.text(0.07, 0.885,
              f"{workload.get('arms')} arms x "
-             f"{workload.get('steps', 0):,} steps, identical checksum, "
+             f"{workload.get('steps', 0):,} steps, "
+             f"{'identical checksum' if len({summary[n].get('output') for n in names}) == 1 else 'see receipt outputs'}, "
              f"CPU seconds, median of {rounds}, whiskers = stdev",
              color="#8b949e", fontsize=11.5)
     fig.text(0.07, 0.03,

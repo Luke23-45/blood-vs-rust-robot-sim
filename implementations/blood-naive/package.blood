@@ -1,5 +1,5 @@
 Package {
-    name: "robot_sim"
+    name: "robot_naive"
     version: "0.1.0"
-    entry: "robot_sim.main"
+    entry: "robot_naive.main"
 }

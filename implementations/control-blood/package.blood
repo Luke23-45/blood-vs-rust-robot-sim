@@ -1,5 +1,5 @@
 Package {
-    name: "robot_sim"
+    name: "control_bench"
     version: "0.1.0"
-    entry: "robot_sim.main"
+    entry: "control_bench.main"
 }

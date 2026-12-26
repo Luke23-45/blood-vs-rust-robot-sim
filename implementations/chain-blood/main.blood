@@ -12,7 +12,7 @@ namespace chain_bench
 pub fn run(iterations: u64) -> i64 {
     let acc: f64 = 0.0
     let a: f64 = 0.5
-    for i in 0..iterations {
+    for _i in 0..iterations {
         let (s, c) = std.f64.sin_cos(a)
         let (s2, c2) = std.f64.sin_cos(a * 0.7 + s * 0.01)
         acc = acc + s * 1.0000001 + c * 0.9999999 + s2 + c2 + std.f64.cos(a + 0.3 + s2 * 0.01)

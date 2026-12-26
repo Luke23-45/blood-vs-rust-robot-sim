@@ -1,4 +1,4 @@
-//! Six-joint robot arm simulation, Rust implementation.
+//! Six-joint robot arm simulation, Rust naive implementation.
 //!
 //! Model, per arm and per 1 ms step: sinusoidal joint targets, PD control,
 //! gravity torque, viscous damping, semi-implicit Euler integration, joint

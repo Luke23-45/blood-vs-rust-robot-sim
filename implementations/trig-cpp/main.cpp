@@ -1,7 +1,7 @@
 // Trigonometry microbenchmark, C++ implementation.
 //
 // Ablation for the robot simulation: the same trig pattern per iteration
-// (two sincos calls and one cos, angles in the robot's range), with no
+// (two sincos calls and one cos, base angles in [0, 20) radians), with no
 // simulation logic around it.
 //
 // Usage: [ITERATIONS]   (default: 10000000)
@@ -9,7 +9,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 
 namespace {
 

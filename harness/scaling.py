@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bench import chosen_cpu, run_once  # noqa: E402
-from common import BIN_DIR, ROOT  # noqa: E402
+from common import BIN_DIR  # noqa: E402
 
 SIZES = [(1, 1), (32, 10000), (128, 10000), (512, 10000)]
 
@@ -25,19 +25,34 @@ def main() -> int:
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
-
+    if args.rounds < 1:
+        parser.error("--rounds must be at least 1")
     cpu = chosen_cpu()
     rows = []
     print("| Arms | Steps | Blood median | Rust median | Ratio |")
     print("|---:|---:|---:|---:|---:|")
     for arms, steps in SIZES:
-        medians = {}
-        for name in ("blood-optimized", "rust-optimized"):
-            binary = BIN_DIR / f"robot-{name}"
-            run_once(binary, [str(arms), str(steps)], cpu)  # warmup
-            times = [run_once(binary, [str(arms), str(steps)], cpu)[0]
-                     for _ in range(args.rounds)]
-            medians[name] = statistics.median(times)
+        times = {"blood-optimized": [], "rust-optimized": []}
+        outputs = set()
+        for name in times:  # warmup + parity
+            _, _, out = run_once(BIN_DIR / f"robot-{name}",
+                                 [str(arms), str(steps)], cpu)
+            outputs.add(out)
+        if len(outputs) != 1:
+            print(f"PARITY FAIL at {arms}x{steps}: {outputs}")
+            return 1
+        for round_no in range(args.rounds):  # interleaved, alternating
+            order = list(times)
+            if round_no % 2 == 1:
+                order.reverse()
+            for name in order:
+                elapsed, _, out = run_once(
+                    BIN_DIR / f"robot-{name}", [str(arms), str(steps)], cpu)
+                if out not in outputs:
+                    print(f"PARITY FAIL {name}: {out!r}")
+                    return 1
+                times[name].append(elapsed)
+        medians = {n: statistics.median(v) for n, v in times.items()}
         ratio = medians["blood-optimized"] / medians["rust-optimized"]
         rows.append({"arms": arms, "steps": steps,
                      "blood_median_s": round(medians["blood-optimized"], 4),
@@ -53,6 +68,8 @@ def main() -> int:
         "rounds": args.rounds,
         "metric": "CPU time (wait4 rusage), median of rounds",
         "cpu_affinity": cpu,
+        "order": "interleaved with alternating reversal",
+        "parity": "identical stdout across implementations, every run",
         "rows": rows,
     }
     if args.out:

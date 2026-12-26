@@ -77,8 +77,8 @@ velocities zero. No randomness anywhere, so every run is reproducible.
 Ablations, for isolating why Blood differs:
 
 - **trig** (Blood, Rust, C++): the optimized variant's trig pattern in
-  isolation, two `sin_cos` and one `cos` per iteration over angles in
-  [0, 20), no simulation logic. Default 10,000,000 iterations.
+  isolation, two `sin_cos` and one `cos` per iteration over base angles in
+  [0, 20) radians (derived angles below 20.3), no simulation logic. Default 10,000,000 iterations.
 - **chain** (Blood, Rust, C++): same trig pattern as **trig**, but each
   iteration's angle depends on the previous iteration's trig result.
   Measures trig latency on a serial dependency chain, like
@@ -105,7 +105,7 @@ Output, one line: `arms=<n> steps=<n> checksum=<n> collisions=<n>`.
 Grammar, identical in every implementation: ASCII digits only, no sign,
 no whitespace, leading zeros allowed. Ranges: arms 1..=100000, steps
 1..=1000000, and arms * steps <= 100000000, which also bounds memory,
-seed arithmetic, and checksum magnitude. Trig iterations: 1..=1000000000.
+seed arithmetic, and checksum magnitude. Trig and chain iterations: 1..=1000000000.
 Anything else, including extra arguments and non-UTF8 input, exits with
 code 2, empty stdout, and an error on stderr. `harness/verify.py` tests
 all of these, including that a crash does not count as a rejection.

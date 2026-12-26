@@ -26,6 +26,7 @@ RUSTFLAGS ?= -C opt-level=3 -C overflow-checks=yes -C target-cpu=native
 CXXFLAGS ?= -O3 -march=native -std=c++17 -Wall -Wextra -ffp-contract=off
 export RUSTFLAGS_USED := rustc $(RUSTFLAGS)
 export CXXFLAGS_USED := $(CXX) $(CXXFLAGS)
+export BLOOD_FLAGS := BLOOD_CPU=native blood build --release --opt 3
 
 ROBOT_BINARIES := $(BUILD)/robot-blood-naive $(BUILD)/robot-blood-optimized \
 	$(BUILD)/robot-rust-naive $(BUILD)/robot-rust-optimized \
