@@ -230,14 +230,14 @@ def main() -> int:
         _, _, out = run_once(BIN_DIR / implementations[name], argv, cpu)
         outputs[name] = out
         print(f"warmup {name}: {out}")
-    if True:  # every suite must agree across implementations
-        distinct = set(outputs.values())
-        if len(distinct) != 1:
-            print(f"PARITY FAIL across implementations: {outputs}")
-            return 1
-        if expected and distinct.pop() != expected:
-            print(f"PARITY FAIL vs expected headline: {outputs}")
-            return 1
+    # Every suite must agree across implementations.
+    distinct = set(outputs.values())
+    if len(distinct) != 1:
+        print(f"PARITY FAIL across implementations: {outputs}")
+        return 1
+    if expected and distinct.pop() != expected:
+        print(f"PARITY FAIL vs expected headline: {outputs}")
+        return 1
 
     for round_no in range(args.rounds):
         shift = round_no % len(names)

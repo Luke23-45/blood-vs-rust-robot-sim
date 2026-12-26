@@ -5,8 +5,8 @@
 //! If Blood's gap survives without trig, trig was never the cause.
 //!
 //! Model as the optimized robot simulation, except every trig call
-// (sinusoidal targets, gravity, forward kinematics) uses the polynomial
-// approximation below. Per arm and per 1 ms step: PD control,
+//! (sinusoidal targets, gravity, forward kinematics) uses the polynomial
+//! approximation below. Per arm and per 1 ms step: PD control,
 //! gravity torque, viscous damping, semi-implicit Euler integration, joint
 //! limits, forward kinematics, and an obstacle collision check on the end
 //! effector. The checksum accumulates end-effector position over every step,

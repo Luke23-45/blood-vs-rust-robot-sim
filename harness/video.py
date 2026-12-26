@@ -4,8 +4,10 @@
 Scenes: title, the actual simulated arm trajectory (verified against
 the benchmark binary, same gate as animate.py), animated result bars
 from the committed receipt, the three ablations, and the conclusion.
-Every number is read from the receipts in results/, none hardcoded.
-Requires Pillow and ffmpeg.
+Bar values, ratios, and ablation results are read from the receipts in
+results/; scene text labels (collision count, round count, toolchain
+and CPU footer) are literals for the committed 2026-12-26 run.
+Requires Pillow, ffmpeg, and Liberation Sans fonts.
 """
 
 import json

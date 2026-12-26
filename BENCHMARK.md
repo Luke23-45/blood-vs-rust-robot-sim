@@ -3,20 +3,21 @@
 **Date:** 2026-12-26 (UTC)
 **Author:** Krishna Subedi
 **Blood:** 0.0.23 · **Rust:** 1.101.0 · **C++:** g++ 13.3
-**Machine:** Shared Ubuntu 24.04 VM, AMD EPYC 9D25, Linux x86-64
+**Machine:** Shared Ubuntu 24.04 VM, Linux x86-64 (AMD EPYC 9D25 for robot, trig, control; AMD EPYC 7D13 for chain, A/A)
 
 ## Summary
 
 Blood is not faster than Rust on this workload yet. Optimized Blood is
-18% slower than optimized Rust. Two ablation experiments isolate the
+18% slower than optimized Rust. Three ablation experiments isolate the
 weakness precisely:
 
 - Without trigonometry, Blood is at parity with Rust (paired ratio
   0.98x). Blood's code generation is not the problem.
 - Isolated trigonometry throughput is only 3% slower in Blood (1.03x).
-- The full simulation gap (1.19x paired) is therefore trig cost inside
-  the dependency chain: each joint's forward kinematics feeds the next
-  joint, so trig latency cannot pipeline away.
+- Trig latency in a serial dependency chain is 39% slower in Blood
+  (1.39x). The full simulation gap (1.19x paired) sits between the two
+  extremes because each joint's forward kinematics feeds the next joint,
+  exposing part of its trig latency on the critical path.
 
 ## Workload
 
@@ -98,7 +99,9 @@ Rust's.
 Same trig pattern, but each iteration's angle depends on the previous
 iteration's trig result, like joint-by-joint forward kinematics.
 10,000,000 iterations, identical checksum `2052016218996` in all three
-languages.
+languages. Measured in a separate session on AMD EPYC 7D13 (higher load;
+see receipt), so compare the within-receipt paired ratio rather than raw
+seconds against the 9D25 runs.
 
 | Implementation | CPU median | 95% CI | Paired ratio vs Rust |
 |---|---:|---|---:|
@@ -114,12 +117,13 @@ only part of its trig is on the critical path.
 ## Controls: A/A noise floor and scaling
 
 - **A/A control:** the Rust optimized binary timed against itself under
-  two labels gives paired ratio 1.00x (0.98-1.01). The harness does not
-  manufacture gaps.
+  two labels gives paired ratio 1.00x (0.98-1.01) on AMD EPYC 7D13. The
+  harness does not manufacture gaps.
 - **Scaling:** Blood/Rust optimized ratio is 1.17x at 32 arms, 1.16x at
-  128 arms, and 1.13x at 512 arms (10,000 steps each, separate session
-  under higher load). Startup at 1x1 is equal (0.004s both), so the gap
-  is not process startup.
+  128 arms, and 1.13x at 512 arms (10,000 steps each, run immediately
+  after the A/A session under higher load; its schema v1 receipt does
+  not record CPU model). Startup at 1x1 is equal (0.004s both), so the
+  gap is not process startup.
 
 ## Interpretation
 
@@ -176,7 +180,7 @@ No. With `--lto full` for Blood and `-C lto=fat` for Rust (wall median
 of 5, same session, identical checksums), chain latency moved from
 1.194s to 1.163s for Blood and 0.847s to 0.844s for Rust; the robot
 simulation moved from 0.646s to 0.636s for Blood and 0.537s to 0.546s
-for Rust. LTO buys Blood about 2-3%. The gap remains. This was a
+for Rust. LTO buys Blood about 1.5-2.6%. The gap remains. This was a
 spot check, not a receipt-grade run, and headline numbers stay
 no-LTO for all languages.
 

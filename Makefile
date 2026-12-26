@@ -52,6 +52,7 @@ help:
 	@echo "make scaling       ratio stability across workload sizes"
 	@echo "make chart         chart from the latest robot receipt"
 	@echo "make animate       robot-arm animation from simulated trajectory"
+	@echo "make video         12s benchmark story video"
 	@echo "make reproduce     test + bench + chart, end to end"
 	@echo "make clean         remove build/"
 
@@ -135,7 +136,7 @@ test: build
 	$(RUSTC) --test -o $(BUILD)/trig-rust-test implementations/trig-rust/main.rs && $(BUILD)/trig-rust-test
 	$(RUSTC) --test -o $(BUILD)/control-rust-test implementations/control-rust/main.rs && $(BUILD)/control-rust-test
 	$(RUSTC) --test -o $(BUILD)/chain-rust-test implementations/chain-rust/main.rs && $(BUILD)/chain-rust-test
-	$(PYTHON) -m py_compile harness/common.py harness/verify.py harness/bench.py harness/chart.py harness/fuzz_parity.py harness/animate.py harness/scaling.py
+	$(PYTHON) -m py_compile harness/common.py harness/verify.py harness/bench.py harness/chart.py harness/fuzz_parity.py harness/animate.py harness/scaling.py harness/video.py
 	$(PYTHON) harness/verify.py
 	$(PYTHON) harness/fuzz_parity.py
 

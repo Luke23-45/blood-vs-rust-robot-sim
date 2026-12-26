@@ -19,7 +19,7 @@ checksum before rendering.*
 > **Headline:** Blood optimized 0.65s vs Rust optimized 0.55s (paired
 > ratio 1.19x). Remove trig and Blood is at parity (0.98x). Isolated trig
 > throughput is only 1.03x slower, so the gap is trig cost inside the
-> simulation's dependency chain, not Blood's code generation.
+> simulation's dependency chain, not the rest of Blood's code generation.
 
 ## Result
 
@@ -71,16 +71,21 @@ throughput is only 3% slower, but trig latency in a serial dependency
 chain is 39% slower, measured directly. The simulation sits between
 the extremes because only part of its trig is on the critical path.
 An A/A control (Rust vs itself) gives 1.00x, and the ratio holds
-across workload sizes (1.13-1.17x from 32 to 512 arms). Rust and C++ call glibc `sincos`; the
-Blood binary imports no trig symbols at all, its trig is built in. The
-receipts record the dynamic imports per binary so this is checkable.
+across workload sizes (1.13-1.17x from 32 to 512 arms). The chain and
+A/A runs used a separate session on AMD EPYC 7D13 (robot, trig, and
+control used AMD EPYC 9D25), so compare paired ratios within each
+receipt rather than raw seconds across sessions. Rust and C++ call glibc
+`sincos` and `cos`; the Blood binary imports no trig symbols at all, its
+trig is built in. The receipts record the dynamic imports per binary so
+this is checkable.
 
 Binary size, stripped: Blood optimized 133 KB, Rust optimized 346 KB,
 C++ optimized 14 KB. Blood 0.0.23 is an early pre-alpha, first released
-2026-12-22. Full reasoning in [METHODOLOGY.md](METHODOLOGY.md); raw
-timings, environment, binary hashes, and build flags in the dated
-receipts under [results/](results/). Tables here are transcribed from
-those receipts; the chart is generated from one.
+2026-12-22. Full report in [BENCHMARK.md](BENCHMARK.md); methodology in
+[METHODOLOGY.md](METHODOLOGY.md); raw timings, environment, binary
+hashes, and build flags in the dated receipts under [results/](results/).
+Tables here are transcribed from those receipts; the chart is generated
+from one.
 
 ## The workload
 
@@ -103,8 +108,9 @@ Linux x86-64. Prerequisites: Blood (version in
 [.blood-version](.blood-version), install from
 [anomalyco/blood](https://github.com/anomalyco/blood)), Rust (version in
 [rust-toolchain.toml](rust-toolchain.toml)), g++, Python 3.11+, Clang 16+
-for Blood builds, and matplotlib/Pillow for chart and animation
-(`pip install -r requirements.txt`). `blood`, `rustc`, and `g++` must be
+for Blood builds, matplotlib/Pillow for chart and animation
+(`pip install -r requirements.txt`), and `ffmpeg` (plus Liberation Sans
+fonts on Linux) for `make video`. `blood`, `rustc`, and `g++` must be
 on `PATH`; `make check-versions` enforces the pins.
 
 ```sh
@@ -137,8 +143,9 @@ committed ones; do not expect identical seconds on different hardware.
 ## Layout
 
 ```text
-blood-robot-sim/
+blood-vs-rust-robot-sim/
 ├── SPEC.md                 equations, constants, CLI grammar and caps
+├── BENCHMARK.md            full results report and ablation write-up
 ├── implementations/
 │   ├── blood-naive/  blood-optimized/
 │   ├── rust-naive/   rust-optimized/
@@ -151,9 +158,11 @@ blood-robot-sim/
 │   ├── verify.py           parity gate (output + CLI behaviour)
 │   ├── fuzz_parity.py      random-size parity
 │   ├── bench.py            interleaved benchmark, writes receipts
+│   ├── scaling.py          ratio sweep across workload sizes
 │   ├── chart.py            chart from a receipt, no hardcoded numbers
-│   └── animate.py          verified trajectory animation
-├── assets/                 hero animation, chart, social preview
+│   ├── animate.py          verified trajectory animation
+│   └── video.py            12s benchmark story video
+├── assets/                 hero animation, chart, video, social preview
 ├── tests/expected.json     exact expected output per workload size
 ├── results/                dated receipts: raw timings, hashes, sizes
 ├── METHODOLOGY.md          fairness, protocol, threats to validity

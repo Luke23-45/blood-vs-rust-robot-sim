@@ -1,4 +1,4 @@
-# Only needed for chart/animation generation (harness/chart.py, animate.py).
-# verify.py, bench.py, and fuzz_parity.py use the standard library only.
+# Only needed for chart/animation/video generation (harness/chart.py, animate.py, video.py).
+# verify.py, bench.py, scaling.py, and fuzz_parity.py use the standard library only.
 matplotlib>=3.8
 Pillow>=10

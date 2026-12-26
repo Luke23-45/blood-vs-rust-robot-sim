@@ -37,10 +37,13 @@ not associative, so checksum agreement across variants is agreement at
 the truncated resolution, verified by the parity gate and fuzz parity
 over random sizes, not guaranteed by construction.
 
-Two ablations isolate the mechanism:
+Three ablations isolate the mechanism:
 
 - **trig**: the optimized variant's trig pattern alone, two `sin_cos`
   and one `cos` per iteration, 10M iterations, angles in [0, 20).
+- **chain**: the same trig pattern, with each iteration's angle
+  depending on the previous iteration's trig result, isolating serial
+  trig latency.
 - **control**: the optimized simulation with every trig call replaced by
   an identical polynomial approximation in Blood and Rust.
 
@@ -91,9 +94,12 @@ Receipts record date, distro, OS, CPU model, load average before and
 after, tool versions, git commit and dirty flag (tracked changes only),
 SHA-256 of each timed binary, stripped sizes, actual build flags passed
 from the Makefile, dynamic trig imports per binary, and every raw
-timing. Committed receipts under `results/2026-12-26/` are from a shared
-Ubuntu 24.04 VM on AMD EPYC, Blood 0.0.23, rustc 1.101.0, g++ 13.3,
-measured from a clean tree.
+timing. Committed receipts under `results/2026-12-26/` are from shared
+Ubuntu 24.04 VMs, Blood 0.0.23, rustc 1.101.0, g++ 13.3, measured from
+clean trees: robot, trig, and control ran on AMD EPYC 9D25 (commit
+`ed10d6cb`); chain and A/A ran in a later session on AMD EPYC 7D13
+(commit `009fe5a3`), and scaling ran immediately after A/A (its schema
+v1 receipt omits CPU model and git commit).
 
 This is an exploratory measurement, not a bare-metal record. It does not
 meet the stricter gates of `anomalyco/blood-benchmarks` (load limits,
@@ -106,9 +112,13 @@ each run writes a timestamped receipt and never overwrites history.
 |---|---:|---:|---:|
 | Robot optimized | 0.652s | 0.552s | 1.19x (1.15-1.20) |
 | Trig only | 0.678s | 0.657s | 1.03x (1.02-1.05) |
-| Dependent-chain trig | 1.328s | 0.963s | 1.39x (1.37-1.41) |
+| Dependent-chain trig* | 1.328s | 0.963s | 1.39x (1.37-1.41) |
 | Trig-free control | 0.385s | 0.394s | 0.98x (0.95-1.03) |
-| A/A control (Rust vs itself) | 0.688s | 0.688s | 1.00x (0.98-1.01) |
+| A/A control (Rust vs itself)* | 0.688s | 0.688s | 1.00x (0.98-1.01) |
+
+\*Measured in a separate session on AMD EPYC 7D13 (robot, trig, and
+control ran on AMD EPYC 9D25); compare paired ratios within each
+receipt rather than raw seconds across sessions.
 
 Three conclusions the data supports:
 
