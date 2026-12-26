@@ -62,9 +62,9 @@ def scene_hook(t, frames):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
     def px(x, y):
-        return (120 + (x + 0.4) / 2.3 * 820, 900 - (y + 0.3) / 2.0 * 720)
+        return (180 + (x + 0.4) / 2.3 * 700, 820 - (y + 0.3) / 2.0 * 600)
     ox, oy = px(1.25, 0.65)
-    r = 0.2 / 2.3 * 820
+    r = 0.2 / 2.3 * 700
     d.ellipse([ox - r, oy - r, ox + r, oy + r], outline=GREY, width=3)
     idx = min(len(frames) - 1, int(t / 3.0 * len(frames)))
     trail = [px(f[0][-1][0], f[0][-1][1])
@@ -79,12 +79,14 @@ def scene_hook(t, frames):
     tx, ty = pts[-1]
     d.ellipse([tx - 18, ty - 18, tx + 18, ty + 18],
               fill=RED if hit else (243, 156, 18))
+    d.text((180, 950), "end-effector trail · obstacle collision",
+           font=font(30), fill=GREY)
     x = 1080
-    d.text((x, 300), "Blood vs Rust", font=font(84, True), fill=WHITE)
+    d.text((x, 300), "Blood vs Rust vs C++", font=font(72, True), fill=WHITE)
     d.text((x, 420), "6-joint robot arm simulation", font=font(40), fill=GREY)
     d.text((x, 500), "128 arms x 10,000 steps", font=font(40), fill=GREY)
-    d.text((x, 580), "Identical checksum in Blood,", font=font(40), fill=GREY)
-    d.text((x, 640), "Rust, and C++", font=font(40), fill=GREY)
+    d.text((x, 580), "Identical math, output,", font=font(40), fill=GREY)
+    d.text((x, 640), "and 68,041 collisions", font=font(40), fill=GREY)
     return img
 
 
@@ -111,10 +113,10 @@ def scene_graph(t, summary):
     slot = 1640 / 6
     for i, (label, key, color) in enumerate(rows):
         v = summary[key]["cpu_median_s"]
-        h = v * scale * ease((t - i * 0.15) / 0.8)
+        h = v * scale * ease(t / 0.45)
         x = 170 + i * slot + (50 if i >= 3 else 0)
         d.rounded_rectangle([x, base_y - max(h, 18), x + 170, base_y], 8, fill=color)
-        d.text((x + 10, base_y - h - 55), f"{v:.2f}s",
+        d.text((x - 5, base_y - h - 55), f"{v:.3f}s",
                font=font(36, True), fill=WHITE)
         words = label.split()
         d.text((x, base_y + 22), words[0], font=font(34), fill=WHITE)
@@ -123,44 +125,52 @@ def scene_graph(t, summary):
         key = rows[i][1]
         ratio = summary[key]["cpu_median_s"] / summary[rust]["cpu_median_s"]
         x = 170 + i * slot + (50 if i >= 3 else 0)
-        if t > 1.4:
+        if t > 0.5:
             d.text((x, 195), f"{ratio:.2f}x Rust", font=font(38, True),
                    fill=RED)
+    d.text((170, 1025), "Naive (step-major, sin/cos)", font=font(30), fill=GREY)
+    d.text((1010, 1025), "Optimized (arm-major, sin_cos)", font=font(30),
+           fill=GREY)
     return img
 
 
 def scene_ablation(t, ratios):
-    """Ratio graph with a parity line: the diagnosis in one picture."""
+    """Diverging ratio chart centered at parity: delta is the story."""
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    d.text((140, 60), "Why? Three ablations, Blood vs Rust ratio",
+    d.text((140, 60), "Why? Blood vs Rust, delta from parity",
            font=font(52, True), fill=WHITE)
-    rows = [("Trig throughput", ratios["trig"]),
-            ("Trig in dependency chain", ratios["chain"]),
-            ("Simulation without trig", ratios["control"])]
-    x0, scale = 760, 540  # bar length = ratio * scale, from zero
-    parity_x = x0 + scale
-    d.line([parity_x, 220, parity_x, 900], fill=GREY, width=2)
-    d.text((parity_x - 90, 915), "1.00x parity", font=font(30), fill=GREY)
+    rows = [("Simulation without trig", ratios["control"]),
+            ("Trig throughput", ratios["trig"]),
+            ("Trig in dependency chain", ratios["chain"])]
+    spine, scale = 1150, 1100  # 0.39 delta -> 429px
+    d.line([spine, 220, spine, 900], fill=GREY, width=2)
+    d.text((spine - 95, 915), "1.00x parity", font=font(30), fill=GREY)
     for i, (label, ratio) in enumerate(rows):
         y = 300 + i * 210
-        a = ease((t - i * 0.5) / 0.7)
-        w = ratio * scale * a
+        a = ease(t / 0.45)
+        delta = (ratio - 1.0) * scale * a
         color = RED if ratio > 1.1 else GREEN
         d.text((140, y + 8), label, font=font(40), fill=WHITE)
-        d.rounded_rectangle([x0, y, x0 + max(w, 22), y + 64], 10, fill=color)
-        d.text((x0 + w + 30, y + 4), f"{ratio:.2f}x",
-               font=font(52, True), fill=color)
+        x1, x2 = sorted([spine, spine + delta])
+        d.rounded_rectangle([x1, y, max(x2, x1 + 24), y + 64], 8, fill=color)
+        pct = f"{(ratio - 1.0) * 100:+.0f}%  ({ratio:.2f}x)"
+        tx = spine + delta + 30 if delta >= 0 else spine + delta - 330
+        d.text((tx, y + 4), pct, font=font(48, True), fill=color)
     return img
 
 
 def scene_end(t):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    centered(d, 380, "Compiler at parity. Trig latency is the gap.",
+    centered(d, 380, "Simulation codegen at parity.",
              font(60, True))
-    centered(d, 520, "Method, receipts, and code in the repo.",
-             font(40), GREY)
+    centered(d, 500, "Trig latency in dependency chains is the gap.",
+             font(44), GREY)
+    centered(d, 700, "blood-robot-sim · method, receipts, and code in repo",
+             font(36), GREY)
+    centered(d, 980, "Blood 0.0.23 · Rust 1.101.0 · g++ 13.3 · "
+                     "AMD EPYC 9D25 (Linux)", font(30), GREY)
     return fade(img, ease(t / 0.5))
 
 
