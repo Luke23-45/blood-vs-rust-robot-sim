@@ -183,11 +183,18 @@ def main() -> int:
     parser.add_argument("--rounds", type=int, default=10)
     parser.add_argument("--out", type=Path, default=None,
                         help="receipt JSON path (default: print only)")
+    parser.add_argument("--aa", action="store_true",
+                        help="A/A noise control: time the base binary "
+                             "against itself under two labels")
     parser.add_argument("--only", nargs="+", default=None,
                         help="subset of implementation names")
     args = parser.parse_args()
 
-    implementations = SUITES[args.suite]
+    implementations = dict(SUITES[args.suite])
+    if args.aa:
+        base_key = "rust-optimized" if args.suite == "robot" else "rust"
+        implementations = {base_key: implementations[base_key],
+                           base_key + "-aa": implementations[base_key]}
     if args.arms <= 0 or args.steps <= 0 or args.iterations <= 0:
         parser.error("workload sizes must be positive")
     if args.rounds < 2:
@@ -202,7 +209,7 @@ def main() -> int:
         if not (BIN_DIR / implementations[name]).exists():
             parser.error(f"missing binary for {name}; run: make build")
 
-    if args.suite == "trig":
+    if args.suite in ("trig", "chain"):
         argv = [str(args.iterations)]
         expected = None
         base_name = "rust"
@@ -287,9 +294,9 @@ def main() -> int:
         "date_utc": datetime.datetime.now(datetime.timezone.utc)
         .strftime("%Y-%m-%dT%H:%M:%SZ"),
         "workload": {
-            "arms": args.arms if args.suite != "trig" else None,
-            "steps": args.steps if args.suite != "trig" else None,
-            "iterations": args.iterations if args.suite == "trig" else None,
+            "arms": args.arms if args.suite in ("robot", "control") else None,
+            "steps": args.steps if args.suite in ("robot", "control") else None,
+            "iterations": args.iterations if args.suite in ("trig", "chain") else None,
             "outputs": outputs,
         },
         "protocol": {

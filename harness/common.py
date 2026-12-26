@@ -34,10 +34,17 @@ CONTROL_IMPLEMENTATIONS = {
     "rust": "control-rust",
 }
 
+CHAIN_IMPLEMENTATIONS = {
+    "blood": "chain-blood",
+    "rust": "chain-rust",
+    "cpp": "chain-cpp",
+}
+
 SUITES = {
     "robot": IMPLEMENTATIONS,
     "trig": TRIG_IMPLEMENTATIONS,
     "control": CONTROL_IMPLEMENTATIONS,
+    "chain": CHAIN_IMPLEMENTATIONS,
 }
 
 LABELS = {
@@ -50,6 +57,8 @@ LABELS = {
     "blood": "Blood",
     "rust": "Rust",
     "cpp": "C++",
+    "rust-aa": "Rust (A/A copy)",
+    "rust-optimized-aa": "Rust optimized (A/A copy)",
 }
 
 # The headline workload. Every robot implementation must print this line.

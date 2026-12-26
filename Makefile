@@ -18,6 +18,9 @@ STAMP := $(shell date -u +%Y-%m-%dT%H%M%SZ)
 RECEIPT ?= results/$(shell date -u +%F)/receipt-$(STAMP).json
 TRIG_RECEIPT ?= results/$(shell date -u +%F)/trig-receipt-$(STAMP).json
 CONTROL_RECEIPT ?= results/$(shell date -u +%F)/control-receipt-$(STAMP).json
+CHAIN_RECEIPT ?= results/$(shell date -u +%F)/chain-receipt-$(STAMP).json
+AA_RECEIPT ?= results/$(shell date -u +%F)/aa-receipt-$(STAMP).json
+SCALING_RECEIPT ?= results/$(shell date -u +%F)/scaling-receipt-$(STAMP).json
 
 RUSTFLAGS ?= -C opt-level=3 -C overflow-checks=yes -C target-cpu=native
 CXXFLAGS ?= -O3 -march=native -std=c++17 -Wall -Wextra -ffp-contract=off
@@ -28,12 +31,13 @@ ROBOT_BINARIES := $(BUILD)/robot-blood-naive $(BUILD)/robot-blood-optimized \
 	$(BUILD)/robot-rust-naive $(BUILD)/robot-rust-optimized \
 	$(BUILD)/robot-cpp-naive $(BUILD)/robot-cpp-optimized
 ABLATION_BINARIES := $(BUILD)/trig-blood $(BUILD)/trig-rust $(BUILD)/trig-cpp \
-	$(BUILD)/control-blood $(BUILD)/control-rust
+	$(BUILD)/control-blood $(BUILD)/control-rust \
+	$(BUILD)/chain-blood $(BUILD)/chain-rust $(BUILD)/chain-cpp
 BINARIES := $(ROBOT_BINARIES) $(ABLATION_BINARIES)
 
 .DELETE_ON_ERROR:
 .PHONY: help check-versions build verify fuzz test bench bench-trig \
-	bench-control chart animate reproduce clean
+	bench-control bench-chain bench-aa scaling chart animate reproduce clean
 help:
 	@echo "make build         check pins, build all binaries into build/"
 	@echo "make verify        parity gate: identical output and CLI behaviour"
@@ -42,6 +46,9 @@ help:
 	@echo "make bench         robot benchmark, timestamped receipt"
 	@echo "make bench-trig    trig microbenchmark (ablation)"
 	@echo "make bench-control trig-free control simulation (ablation)"
+	@echo "make bench-chain   dependent-chain trig latency (ablation)"
+	@echo "make bench-aa      A/A noise control (Rust vs itself)"
+	@echo "make scaling       ratio stability across workload sizes"
 	@echo "make chart         chart from the latest robot receipt"
 	@echo "make animate       robot-arm animation from simulated trajectory"
 	@echo "make reproduce     test + bench + chart, end to end"
@@ -91,6 +98,16 @@ $(BUILD)/trig-rust: implementations/trig-rust/main.rs Makefile | $(BUILD)/.stamp
 $(BUILD)/control-rust: implementations/control-rust/main.rs Makefile | $(BUILD)/.stamp
 	$(RUSTC) $(RUSTFLAGS) -o $@ $<
 
+$(BUILD)/chain-blood: implementations/chain-blood/main.blood \
+		implementations/chain-blood/package.blood Makefile | $(BUILD)/.stamp
+	cd implementations/chain-blood && BLOOD_CPU=native $(BLOOD) build --release --opt 3 -o ../../$@
+
+$(BUILD)/chain-rust: implementations/chain-rust/main.rs Makefile | $(BUILD)/.stamp
+	$(RUSTC) $(RUSTFLAGS) -o $@ $<
+
+$(BUILD)/chain-cpp: implementations/chain-cpp/main.cpp Makefile | $(BUILD)/.stamp
+	$(CXX) $(CXXFLAGS) -o $@ $< -lm
+
 $(BUILD)/robot-cpp-naive: implementations/cpp-naive/main.cpp Makefile | $(BUILD)/.stamp
 	$(CXX) $(CXXFLAGS) -o $@ $< -lm
 
@@ -111,11 +128,13 @@ test: build
 	cd implementations/blood-optimized && $(BLOOD) test && $(BLOOD) lint
 	cd implementations/trig-blood && $(BLOOD) test && $(BLOOD) lint
 	cd implementations/control-blood && $(BLOOD) test && $(BLOOD) lint
+	cd implementations/chain-blood && $(BLOOD) test && $(BLOOD) lint
 	$(RUSTC) --test -o $(BUILD)/rust-naive-test implementations/rust-naive/main.rs && $(BUILD)/rust-naive-test
 	$(RUSTC) --test -o $(BUILD)/rust-optimized-test implementations/rust-optimized/main.rs && $(BUILD)/rust-optimized-test
 	$(RUSTC) --test -o $(BUILD)/trig-rust-test implementations/trig-rust/main.rs && $(BUILD)/trig-rust-test
 	$(RUSTC) --test -o $(BUILD)/control-rust-test implementations/control-rust/main.rs && $(BUILD)/control-rust-test
-	$(PYTHON) -m py_compile harness/common.py harness/verify.py harness/bench.py harness/chart.py harness/fuzz_parity.py harness/animate.py
+	$(RUSTC) --test -o $(BUILD)/chain-rust-test implementations/chain-rust/main.rs && $(BUILD)/chain-rust-test
+	$(PYTHON) -m py_compile harness/common.py harness/verify.py harness/bench.py harness/chart.py harness/fuzz_parity.py harness/animate.py harness/scaling.py
 	$(PYTHON) harness/verify.py
 	$(PYTHON) harness/fuzz_parity.py
 
@@ -127,6 +146,15 @@ bench-trig: build
 
 bench-control: build
 	$(PYTHON) harness/bench.py --suite control --out $(CONTROL_RECEIPT)
+
+bench-chain: build
+	$(PYTHON) harness/bench.py --suite chain --out $(CHAIN_RECEIPT)
+
+bench-aa: build
+	$(PYTHON) harness/bench.py --suite robot --aa --out $(AA_RECEIPT)
+
+scaling: build
+	$(PYTHON) harness/scaling.py --out $(SCALING_RECEIPT)
 
 chart:
 	@latest="$$(ls -t results/*/receipt-*.json 2>/dev/null | head -1)"; \
