@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "suite": "scaling",
+  "date_utc": "2026-12-26T00:28:21Z",
+  "rounds": 5,
+  "metric": "CPU time (wait4 rusage), median of rounds",
+  "cpu_affinity": 3,
+  "rows": [
+    {
+      "arms": 1,
+      "steps": 1,
+      "blood_median_s": 0.004,
+      "rust_median_s": 0.0043,
+      "ratio": 0.925
+    },
+    {
+      "arms": 32,
+      "steps": 10000,
+      "blood_median_s": 0.2045,
+      "rust_median_s": 0.1755,
+      "ratio": 1.165
+    },
+    {
+      "arms": 128,
+      "steps": 10000,
+      "blood_median_s": 0.7829,
+      "rust_median_s": 0.6769,
+      "ratio": 1.157
+    },
+    {
+      "arms": 512,
+      "steps": 10000,
+      "blood_median_s": 3.0952,
+      "rust_median_s": 2.7287,
+      "ratio": 1.134
+    }
+  ]
+}

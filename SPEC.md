@@ -79,6 +79,10 @@ Ablations, for isolating why Blood differs:
 - **trig** (Blood, Rust, C++): the optimized variant's trig pattern in
   isolation, two `sin_cos` and one `cos` per iteration over angles in
   [0, 20), no simulation logic. Default 10,000,000 iterations.
+- **chain** (Blood, Rust, C++): same trig pattern as **trig**, but each
+  iteration's angle depends on the previous iteration's trig result.
+  Measures trig latency on a serial dependency chain, like
+  joint-by-joint forward kinematics.
 - **control** (Blood, Rust): the optimized simulation with every trig
   call replaced by an identical cheap polynomial approximation
   (range-reduced Taylor, same coefficients both languages). If the gap

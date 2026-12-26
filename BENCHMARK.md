@@ -93,21 +93,57 @@ dependency chain, no trig. Both print the identical checksum
 Blood is at parity. Its compiler generates simulation code as fast as
 Rust's.
 
+## Ablation 3: dependent-chain trig latency
+
+Same trig pattern, but each iteration's angle depends on the previous
+iteration's trig result, like joint-by-joint forward kinematics.
+10,000,000 iterations, identical checksum `2052016218996` in all three
+languages.
+
+| Implementation | CPU median | 95% CI | Paired ratio vs Rust |
+|---|---:|---|---:|
+| Blood | 1.328s | 1.316-1.354 | 1.39x (1.37-1.41) |
+| Rust | 0.963s | 0.931-0.987 | 1.00x |
+| C++ | 0.950s | 0.942-1.002 | 1.01x (0.99-1.02) |
+
+This is the mechanism, measured directly: Blood trig latency in a
+serial chain is about 39% higher, while throughput is only 3% behind.
+The robot simulation sits between the two extremes (1.19x) because
+only part of its trig is on the critical path.
+
+## Controls: A/A noise floor and scaling
+
+- **A/A control:** the Rust optimized binary timed against itself under
+  two labels gives paired ratio 1.00x (0.98-1.01). The harness does not
+  manufacture gaps.
+- **Scaling:** Blood/Rust optimized ratio is 1.17x at 32 arms, 1.16x at
+  128 arms, and 1.13x at 512 arms (10,000 steps each, separate session
+  under higher load). Startup at 1x1 is equal (0.004s both), so the gap
+  is not process startup.
+
 ## Interpretation
 
 | Experiment | Blood | Rust | Paired ratio |
 |---|---:|---:|---:|
 | Robot simulation, optimized | 0.652s | 0.552s | 1.19x |
 | Trig microbenchmark only | 0.678s | 0.657s | 1.03x |
+| Dependent-chain trig latency | 1.328s | 0.963s | 1.39x |
 | Simulation without trig | 0.385s | 0.394s | 0.98x |
 
-The weakness is specific: trig cost inside a dependency chain. In the
-simulation, joint *j* cannot start until joint *j-1* finishes its
-forward kinematics, so each trig call's latency is exposed. In the
-microbenchmark, calls are independent and pipeline. A 3% throughput gap
-becoming an 18% simulation gap is consistent with higher trig latency,
-call overhead, or lack of inlining in Blood's built-in trig.
-Distinguishing those needs profiler or compiler-internals data.
+The weakness is specific and now measured three ways: trig throughput
+1.03x, trig latency in a serial chain 1.39x, simulation 1.19x, and
+parity without trig. In the simulation, joint *j* cannot start until
+joint *j-1* finishes its forward kinematics, so trig latency is exposed
+on the critical path. Whether the latency comes from the math
+algorithm, call overhead, or lack of inlining needs profiler or
+compiler-internals data; this benchmark isolates where, not which
+instruction.
+
+Context: Anomaly's own
+[blood-benchmarks](https://github.com/anomalyco/blood-benchmarks)
+reports a similar pattern in tight floating-point kernels, including
+0.83x vs clang-23 on spectral-norm in its v0.0.17 receipts. Our result
+is consistent with that, and adds the trig-specific isolation.
 
 Rust and C++ binaries import `sincos` and `cos` from glibc. Blood
 binaries import no trig symbols; the trig is built in. Dynamic imports
@@ -151,6 +187,9 @@ pip install -r requirements.txt
 make reproduce        # test + robot bench + chart
 make bench-trig       # trig ablation
 make bench-control    # trig-free control ablation
+make bench-chain      # dependent-chain trig latency
+make bench-aa         # A/A noise control
+make scaling          # ratio across workload sizes
 make animate          # verified trajectory animation
 ```
 
@@ -161,6 +200,9 @@ flags, and dynamic trig imports. Committed receipts for this report:
 - `results/2026-12-26/receipt-2026-12-26T000555Z.json`
 - `results/2026-12-26/trig-receipt-2026-12-26T000704Z.json`
 - `results/2026-12-26/control-receipt-2026-12-26T000735Z.json`
+- `results/2026-12-26/chain-receipt-2026-12-26T002620Z.json`
+- `results/2026-12-26/aa-receipt-2026-12-26T002718Z.json`
+- `results/2026-12-26/scaling-receipt-2026-12-26T002734Z.json`
 
 ## Conclusion
 

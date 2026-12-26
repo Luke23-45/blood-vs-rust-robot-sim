@@ -50,19 +50,22 @@ compiler was already doing equivalent work.
 
 ## Why: the ablation
 
-Two extra experiments isolate the cause, each with its own receipt:
+Three extra experiments isolate the cause, each with its own receipt:
 
 | Experiment | Blood | Rust | Paired ratio |
 |---|---:|---:|---:|
 | Robot simulation, optimized | 0.652s | 0.552s | 1.19x |
 | Trig microbenchmark only | 0.678s | 0.657s | 1.03x |
+| Dependent-chain trig latency | 1.328s | 0.963s | 1.39x |
 | Simulation with trig replaced by polynomial | 0.385s | 0.394s | 0.98x |
 
 Removing trig collapses the gap to parity, so Blood's code generation
-for the simulation logic is already in Rust's class. But isolated trig
-throughput is only 3% slower, so the in-simulation cost is trig latency
-inside the dependency chain (each joint's forward kinematics feeds the
-next), not raw trig throughput. Rust and C++ call glibc `sincos`; the
+for the simulation logic is already in Rust's class. Isolated trig
+throughput is only 3% slower, but trig latency in a serial dependency
+chain is 39% slower, measured directly. The simulation sits between
+the extremes because only part of its trig is on the critical path.
+An A/A control (Rust vs itself) gives 1.00x, and the ratio holds
+across workload sizes (1.13-1.17x from 32 to 512 arms). Rust and C++ call glibc `sincos`; the
 Blood binary imports no trig symbols at all, its trig is built in. The
 receipts record the dynamic imports per binary so this is checkable.
 
@@ -112,6 +115,9 @@ make test           # unit tests + parity gate + fuzz
 make bench          # robot benchmark, timestamped receipt
 make bench-trig     # trig microbenchmark ablation
 make bench-control  # trig-free control ablation
+make bench-chain    # dependent-chain trig latency
+make bench-aa       # A/A noise control
+make scaling        # ratio across workload sizes
 make chart          # chart from the latest robot receipt
 make animate        # verified trajectory animation
 ./build/robot-blood-optimized 512 20000   # any size within SPEC caps
@@ -130,7 +136,8 @@ blood-robot-sim/
 │   ├── blood-naive/  blood-optimized/
 │   ├── rust-naive/   rust-optimized/
 │   ├── cpp-naive/    cpp-optimized/
-│   ├── trig-blood/   trig-rust/   trig-cpp/      trig ablation
+│   ├── trig-blood/   trig-rust/   trig-cpp/      trig throughput
+│   ├── chain-blood/  chain-rust/  chain-cpp/     trig latency
 │   └── control-blood/ control-rust/              trig-free control
 ├── harness/
 │   ├── common.py           implementation registry

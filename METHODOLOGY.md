@@ -106,7 +106,9 @@ each run writes a timestamped receipt and never overwrites history.
 |---|---:|---:|---:|
 | Robot optimized | 0.652s | 0.552s | 1.19x (1.15-1.20) |
 | Trig only | 0.678s | 0.657s | 1.03x (1.02-1.05) |
+| Dependent-chain trig | 1.328s | 0.963s | 1.39x (1.37-1.41) |
 | Trig-free control | 0.385s | 0.394s | 0.98x (0.95-1.03) |
+| A/A control (Rust vs itself) | 0.688s | 0.688s | 1.00x (0.98-1.01) |
 
 Three conclusions the data supports:
 
@@ -115,13 +117,16 @@ Three conclusions the data supports:
    loops are not the problem.
 2. **Trig throughput is close.** Isolated `sin_cos`/`cos` over the
    robot's angle range is 3% slower in Blood, with identical checksums.
-3. **Trig in context is the gap.** In the simulation, each joint's
-   forward kinematics feeds the next joint, so trig latency sits on the
-   dependency chain and cannot pipeline away the way independent
-   microbenchmark calls can. A 3% throughput gap becoming an 18%
-   simulation gap is consistent with latency, call overhead, or lack of
-   inlining of Blood's built-in trig. Distinguishing those needs
-   profiler or compiler-internals data this benchmark does not have.
+3. **Trig latency is the gap, measured directly.** When each trig
+   call's angle depends on the previous result, Blood is 1.39x slower.
+   The simulation (1.19x) sits between throughput and pure latency
+   because only part of its trig is on the critical path. Whether the
+   latency is the math algorithm, call overhead, or lack of inlining
+   needs profiler data; this benchmark isolates where, not which
+   instruction.
+4. **The harness does not manufacture gaps.** A/A control is 1.00x,
+   startup is equal, and the ratio is stable from 32 to 512 arms
+   (1.13-1.17x).
 
 Rust and C++ binaries import `sincos` and `cos` from glibc; Blood
 binaries import no trig symbols. That is recorded per binary in the
@@ -152,7 +157,8 @@ receipts, not asserted from memory.
 ```sh
 pip install -r requirements.txt   # matplotlib/Pillow, chart + animation
 make reproduce                    # test + bench + chart
-make bench-trig && make bench-control
+make bench-trig && make bench-control && make bench-chain
+make bench-aa && make scaling
 ```
 
 The chart and animation are generated from receipt/trajectory data with

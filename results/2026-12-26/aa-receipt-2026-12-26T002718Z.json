@@ -1,0 +1,158 @@
+{
+  "schema": 2,
+  "suite": "robot",
+  "date_utc": "2026-12-26T00:27:34Z",
+  "workload": {
+    "arms": 128,
+    "steps": 10000,
+    "iterations": null,
+    "outputs": {
+      "rust-optimized": "arms=128 steps=10000 checksum=1291680375058 collisions=68041",
+      "rust-optimized-aa": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    }
+  },
+  "protocol": {
+    "rounds": 10,
+    "warmup_runs_per_implementation": 1,
+    "order": "rotating order with alternating reversal",
+    "metric": "CPU time (wait4 rusage), median of rounds, bootstrap 95% CI (seed 20261225)",
+    "cpu_affinity": 3,
+    "parity": "exact stdout match per implementation on every run; identical across implementations",
+    "load_average_before": [
+      3.04,
+      2.24,
+      1.2
+    ],
+    "load_average_after": [
+      2.46,
+      2.16,
+      1.19
+    ]
+  },
+  "environment": {
+    "os": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "distro": "Ubuntu 24.04.5 LTS",
+    "cpu": "AMD EPYC 7D13 36-Core Processor",
+    "python": "3.12.3",
+    "blood": "blood 0.0.23 (#304e45c1, store vintage #ce5d0f30)",
+    "rustc": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "clang": "Ubuntu clang version 23.1.8 (++20261201074025+07d1eed783f3-1~exp1~20261201194036.104)",
+    "glibc": "ldd (Ubuntu GLIBC 2.39-0ubuntu8.12) 2.39"
+  },
+  "provenance": {
+    "git_commit": "009fe5a3eae20a818962fc01164327288edf11b3",
+    "git_dirty": false,
+    "binary_sha256": {
+      "rust-optimized": "acb15a634306a46828b0dfaf5c326a9598d40d081135f342e7d200a71ecb0ef8",
+      "rust-optimized-aa": "acb15a634306a46828b0dfaf5c326a9598d40d081135f342e7d200a71ecb0ef8"
+    },
+    "stripped_binary_bytes": {
+      "rust-optimized": 345616,
+      "rust-optimized-aa": 345616
+    },
+    "dynamic_trig_imports": {
+      "rust-optimized": [
+        "cos",
+        "sincos"
+      ],
+      "rust-optimized-aa": [
+        "cos",
+        "sincos"
+      ]
+    },
+    "build_flags": {
+      "blood": "BLOOD_CPU=native blood build --release --opt 3",
+      "rust": "rustc -C opt-level=3 -C overflow-checks=yes -C target-cpu=native",
+      "cpp": "g++ -O3 -march=native -std=c++17 -Wall -Wextra -ffp-contract=off"
+    }
+  },
+  "summary": {
+    "rust-optimized": {
+      "cpu_median_s": 0.6883,
+      "cpu_median_ci95_s": [
+        0.676,
+        0.7003
+      ],
+      "cpu_min_s": 0.6734,
+      "cpu_mean_s": 0.6914,
+      "cpu_stdev_s": 0.0187,
+      "wall_median_s": 0.6958,
+      "ratio_vs_base": 1.0,
+      "paired_vs_base": null,
+      "output": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    },
+    "rust-optimized-aa": {
+      "cpu_median_s": 0.6882,
+      "cpu_median_ci95_s": [
+        0.677,
+        0.696
+      ],
+      "cpu_min_s": 0.6748,
+      "cpu_mean_s": 0.688,
+      "cpu_stdev_s": 0.0114,
+      "wall_median_s": 0.6898,
+      "ratio_vs_base": 1.0,
+      "paired_vs_base": {
+        "median_ratio": 1.002,
+        "ci95": [
+          0.9845,
+          1.0061
+        ]
+      },
+      "output": "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
+    }
+  },
+  "raw_cpu_times_s": {
+    "rust-optimized": [
+      0.673416,
+      0.673654,
+      0.73449,
+      0.681759,
+      0.676,
+      0.684031,
+      0.692471,
+      0.70034,
+      0.692603,
+      0.704918
+    ],
+    "rust-optimized-aa": [
+      0.67699,
+      0.676908,
+      0.711892,
+      0.68724,
+      0.674827,
+      0.689134,
+      0.681128,
+      0.689482,
+      0.696082,
+      0.696041
+    ]
+  },
+  "raw_wall_times_s": {
+    "rust-optimized": [
+      0.674867,
+      0.731437,
+      0.738107,
+      0.685483,
+      0.679893,
+      0.689666,
+      0.695523,
+      0.706177,
+      0.696038,
+      0.708807
+    ],
+    "rust-optimized-aa": [
+      0.679389,
+      0.680825,
+      0.717584,
+      0.689584,
+      0.676945,
+      0.690065,
+      0.685,
+      0.695311,
+      0.700019,
+      0.699898
+    ]
+  }
+}
