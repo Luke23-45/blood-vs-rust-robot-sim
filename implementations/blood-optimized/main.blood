@@ -75,21 +75,38 @@ pub fn simulate(arms: u64, steps: u64) -> (i64, u64) {
     (checksum, collisions)
 }
 
-fn parse_arg(s: str) -> u64 {
-    try { std.num.parse_u64(s)? } catch { std.Malformed { .. } => 0, std.Overflow { .. } => 0 }
+fn parse_arg(s: str, max: u64) -> u64 {
+    // CLI grammar (SPEC.md): ASCII digits only, value in 1..=max.
+    // Returns 0 for any invalid input; callers reject 0.
+    let n: u64 = std.text.len(s)
+    if n == 0 {
+        return 0
+    }
+    let value: u64 = 0
+    for i in 0..n {
+        let b: u8 = std.text.byte(s, i)
+        if b < 48 || b > 57 {
+            return 0
+        }
+        value = value * 10 + (b - 48).to_u64()
+        if value > max {
+            return 0
+        }
+    }
+    value
 }
 
 pub fn main() -> u8 fails { std.sys.IoError } {
     provide { std.sys.Host } {
         let a = std.os.args()
-        let arms: u64 = if a.len() > 0 { parse_arg(a[0]) } else { 128 }
-        let steps: u64 = if a.len() > 1 { parse_arg(a[1]) } else { 10000 }
+        let arms: u64 = if a.len() > 0 { parse_arg(a[0], 100000) } else { 128 }
+        let steps: u64 = if a.len() > 1 { parse_arg(a[1], 1000000) } else { 10000 }
         if a.len() > 2 {
             std.sys.Stdio.write_err_bytes("error: expected at most ARMS and STEPS\n")?
             return 2
         }
-        if arms == 0 || steps == 0 {
-            std.sys.Stdio.write_err_bytes("error: ARMS and STEPS must be positive\n")?
+        if arms == 0 || steps == 0 || arms > 100000000 / steps {
+            std.sys.Stdio.write_err_bytes("error: ARMS and STEPS must be positive integers within range\n")?
             return 2
         }
         let (checksum, collisions) = simulate(arms, steps)

@@ -10,7 +10,6 @@
 //
 // Usage: [ARMS] [STEPS]   (defaults: 128 arms, 10000 steps)
 
-#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -96,17 +95,25 @@ std::pair<std::int64_t, std::uint64_t> simulate(std::size_t arms,
 
 // Strict positive-integer parse: rejects signs, trailing junk, and overflow,
 // matching the Rust and Blood implementations.
-bool parse_positive(const char *raw, std::size_t &value) {
-    if (raw[0] == '\0' || raw[0] == '-' || raw[0] == '+') {
+// CLI grammar (SPEC.md): ASCII digits only, value in 1..=max.
+bool parse_positive(const char *raw, std::size_t max, std::size_t &value) {
+    if (raw[0] == '\0') {
         return false;
     }
-    errno = 0;
-    char *end = nullptr;
-    const unsigned long long parsed = std::strtoull(raw, &end, 10);
-    if (errno != 0 || end == raw || *end != '\0' || parsed == 0) {
+    std::size_t parsed = 0;
+    for (const char *p = raw; *p != '\0'; ++p) {
+        if (*p < '0' || *p > '9') {
+            return false;
+        }
+        parsed = parsed * 10 + static_cast<std::size_t>(*p - '0');
+        if (parsed > max) {
+            return false;
+        }
+    }
+    if (parsed == 0) {
         return false;
     }
-    value = static_cast<std::size_t>(parsed);
+    value = parsed;
     return true;
 }
 
@@ -119,10 +126,11 @@ int main(int argc, char **argv) {
     }
     std::size_t arms = 128;
     std::size_t steps = 10000;
-    if ((argc > 1 && !parse_positive(argv[1], arms)) ||
-        (argc > 2 && !parse_positive(argv[2], steps))) {
-        std::fprintf(stderr,
-                     "error: ARMS and STEPS must be positive integers\n");
+    if ((argc > 1 && !parse_positive(argv[1], 100000, arms)) ||
+        (argc > 2 && !parse_positive(argv[2], 1000000, steps)) ||
+        arms > 100000000 / steps) {
+        std::fprintf(stderr, "error: ARMS and STEPS must be positive "
+                             "integers within range\n");
         return 2;
     }
     const auto [checksum, collisions] = simulate(arms, steps);

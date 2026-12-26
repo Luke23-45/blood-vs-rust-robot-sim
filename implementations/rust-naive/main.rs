@@ -80,27 +80,65 @@ fn simulate(arms: usize, steps: usize) -> (i64, u64) {
     (checksum, collisions)
 }
 
-fn parse_arg(args: &[String], index: usize, default: usize) -> usize {
-    match args.get(index) {
-        None => default,
-        Some(raw) => match raw.parse::<usize>() {
-            Ok(value) if value > 0 => value,
-            _ => {
-                eprintln!("error: ARMS and STEPS must be positive integers");
-                std::process::exit(2);
-            }
-        },
+/// CLI grammar (SPEC.md): ASCII digits only, value in 1..=max.
+fn parse_arg(raw: &std::ffi::OsStr, max: usize) -> Option<usize> {
+    let bytes = raw.as_encoded_bytes();
+    if bytes.is_empty() {
+        return None;
+    }
+    let mut value: usize = 0;
+    for &b in bytes {
+        if !b.is_ascii_digit() {
+            return None;
+        }
+        value = value.checked_mul(10)?.checked_add((b - b'0') as usize)?;
+        if value > max {
+            return None;
+        }
+    }
+    if value == 0 {
+        None
+    } else {
+        Some(value)
     }
 }
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
+    let args: Vec<std::ffi::OsString> = env::args_os().collect();
     if args.len() > 3 {
         eprintln!("error: expected at most ARMS and STEPS");
         std::process::exit(2);
     }
-    let arms = parse_arg(&args, 1, 128);
-    let steps = parse_arg(&args, 2, 10000);
+    let arms = match args.get(1) {
+        None => 128,
+        Some(raw) => match parse_arg(raw, 100_000) {
+            Some(value) => value,
+            None => {
+                eprintln!(
+                    "error: ARMS and STEPS must be positive integers within range"
+                );
+                std::process::exit(2);
+            }
+        },
+    };
+    let steps = match args.get(2) {
+        None => 10000,
+        Some(raw) => match parse_arg(raw, 1_000_000) {
+            Some(value) => value,
+            None => {
+                eprintln!(
+                    "error: ARMS and STEPS must be positive integers within range"
+                );
+                std::process::exit(2);
+            }
+        },
+    };
+    if arms > 100_000_000 / steps {
+        eprintln!(
+            "error: ARMS and STEPS must be positive integers within range"
+        );
+        std::process::exit(2);
+    }
     let (checksum, collisions) = simulate(arms, steps);
     println!(
         "arms={} steps={} checksum={} collisions={}",
@@ -110,11 +148,23 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::simulate;
+    use super::{parse_arg, simulate};
 
     #[test]
     fn small_simulation_is_deterministic() {
         assert_eq!(simulate(4, 100), simulate(4, 100));
+    }
+
+    #[test]
+    fn parse_grammar() {
+        use std::ffi::OsStr;
+        assert_eq!(parse_arg(OsStr::new("128"), 100_000), Some(128));
+        assert_eq!(parse_arg(OsStr::new("007"), 100_000), Some(7));
+        assert_eq!(parse_arg(OsStr::new("+4"), 100_000), None);
+        assert_eq!(parse_arg(OsStr::new(" 4"), 100_000), None);
+        assert_eq!(parse_arg(OsStr::new(""), 100_000), None);
+        assert_eq!(parse_arg(OsStr::new("0"), 100_000), None);
+        assert_eq!(parse_arg(OsStr::new("100001"), 100_000), None);
     }
 
     #[test]

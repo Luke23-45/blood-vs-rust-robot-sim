@@ -1,0 +1,5 @@
+Package {
+    name: "trig_bench"
+    version: "0.1.0"
+    entry: "trig_bench.main"
+}

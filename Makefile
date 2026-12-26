@@ -4,42 +4,57 @@
 # `make check-versions` enforces them; build depends on it.
 # BLOOD_CPU=native builds for this machine; Rust and C++ use the matching
 # native flags. Rust overflow checks stay on because Blood release builds
-# keep them (see METHODOLOGY.md).
+# keep them. C++ FP contraction is off so FMA fusion does not give C++ an
+# advantage Rust and Blood do not get (see METHODOLOGY.md).
 
 BLOOD ?= blood
 RUSTC ?= rustc
 CXX ?= g++
 PYTHON ?= python3
 BUILD := build
-# Each benchmark run writes its own dated receipt; history is never
-# overwritten. Override with RECEIPT=path to regenerate a specific one.
-RECEIPT ?= results/$(shell date -u +%F)/receipt.json
+# Each benchmark run writes a timestamped receipt; history is never
+# overwritten. Override with RECEIPT=path for a specific file.
+STAMP := $(shell date -u +%Y-%m-%dT%H%M%SZ)
+RECEIPT ?= results/$(shell date -u +%F)/receipt-$(STAMP).json
+TRIG_RECEIPT ?= results/$(shell date -u +%F)/trig-receipt-$(STAMP).json
+CONTROL_RECEIPT ?= results/$(shell date -u +%F)/control-receipt-$(STAMP).json
 
 RUSTFLAGS ?= -C opt-level=3 -C overflow-checks=yes -C target-cpu=native
-CXXFLAGS ?= -O3 -march=native -std=c++17 -Wall -Wextra
+CXXFLAGS ?= -O3 -march=native -std=c++17 -Wall -Wextra -ffp-contract=off
+export RUSTFLAGS_USED := rustc $(RUSTFLAGS)
+export CXXFLAGS_USED := $(CXX) $(CXXFLAGS)
 
-BINARIES := $(BUILD)/robot-blood-naive $(BUILD)/robot-blood-optimized \
-	$(BUILD)/robot-rust-naive $(BUILD)/robot-rust-optimized $(BUILD)/robot-cpp
+ROBOT_BINARIES := $(BUILD)/robot-blood-naive $(BUILD)/robot-blood-optimized \
+	$(BUILD)/robot-rust-naive $(BUILD)/robot-rust-optimized \
+	$(BUILD)/robot-cpp-naive $(BUILD)/robot-cpp-optimized
+ABLATION_BINARIES := $(BUILD)/trig-blood $(BUILD)/trig-rust $(BUILD)/trig-cpp \
+	$(BUILD)/control-blood $(BUILD)/control-rust
+BINARIES := $(ROBOT_BINARIES) $(ABLATION_BINARIES)
 
 .DELETE_ON_ERROR:
-.PHONY: help check-versions build verify test bench chart reproduce clean
+.PHONY: help check-versions build verify fuzz test bench bench-trig \
+	bench-control chart animate reproduce clean
 help:
-	@echo "make build      check toolchain pins, build five binaries into build/"
-	@echo "make verify     parity gate: identical output from every binary"
-	@echo "make test       unit tests (Blood, Rust) + parity gate"
-	@echo "make bench      benchmark, write $(RECEIPT)"
-	@echo "make chart      regenerate results/chart.png from $(RECEIPT)"
-	@echo "make reproduce  test + bench + chart, end to end"
-	@echo "make clean      remove build/"
+	@echo "make build         check pins, build all binaries into build/"
+	@echo "make verify        parity gate: identical output and CLI behaviour"
+	@echo "make fuzz          random-size parity across implementations"
+	@echo "make test          unit tests + parity gate + fuzz"
+	@echo "make bench         robot benchmark, timestamped receipt"
+	@echo "make bench-trig    trig microbenchmark (ablation)"
+	@echo "make bench-control trig-free control simulation (ablation)"
+	@echo "make chart         chart from the latest robot receipt"
+	@echo "make animate       robot-arm animation from simulated trajectory"
+	@echo "make reproduce     test + bench + chart, end to end"
+	@echo "make clean         remove build/"
 
 check-versions:
 	@blood_ver="$$($(BLOOD) --version)"; pin="$$(cat .blood-version)"; \
-	case "$$blood_ver" in *"$$pin"*) ;; \
-	*) echo "error: blood is '$$blood_ver', .blood-version pins $$pin"; exit 1;; esac
+	echo "$$blood_ver" | grep -Eq "^blood $$pin( |$$)" || \
+	{ echo "error: blood is '$$blood_ver', .blood-version pins $$pin"; exit 1; }
 	@rust_ver="$$($(RUSTC) --version)"; \
 	pin="$$(sed -n 's/.*channel = "\(.*\)"/\1/p' rust-toolchain.toml)"; \
-	case "$$rust_ver" in *"$$pin"*) ;; \
-	*) echo "error: rustc is '$$rust_ver', rust-toolchain.toml pins $$pin"; exit 1;; esac
+	echo "$$rust_ver" | grep -Eq "^rustc $$pin( |$$)" || \
+	{ echo "error: rustc is '$$rust_ver', rust-toolchain.toml pins $$pin"; exit 1; }
 	@echo "toolchain pins ok: $$($(BLOOD) --version), $$($(RUSTC) --version)"
 
 build: check-versions $(BINARIES)
@@ -56,31 +71,71 @@ $(BUILD)/robot-blood-optimized: implementations/blood-optimized/main.blood \
 		implementations/blood-optimized/package.blood Makefile | $(BUILD)/.stamp
 	cd implementations/blood-optimized && BLOOD_CPU=native $(BLOOD) build --release --opt 3 -o ../../$@
 
+$(BUILD)/trig-blood: implementations/trig-blood/main.blood \
+		implementations/trig-blood/package.blood Makefile | $(BUILD)/.stamp
+	cd implementations/trig-blood && BLOOD_CPU=native $(BLOOD) build --release --opt 3 -o ../../$@
+
+$(BUILD)/control-blood: implementations/control-blood/main.blood \
+		implementations/control-blood/package.blood Makefile | $(BUILD)/.stamp
+	cd implementations/control-blood && BLOOD_CPU=native $(BLOOD) build --release --opt 3 -o ../../$@
+
 $(BUILD)/robot-rust-naive: implementations/rust-naive/main.rs Makefile | $(BUILD)/.stamp
 	$(RUSTC) $(RUSTFLAGS) -o $@ $<
 
 $(BUILD)/robot-rust-optimized: implementations/rust-optimized/main.rs Makefile | $(BUILD)/.stamp
 	$(RUSTC) $(RUSTFLAGS) -o $@ $<
 
-$(BUILD)/robot-cpp: implementations/cpp/main.cpp Makefile | $(BUILD)/.stamp
+$(BUILD)/trig-rust: implementations/trig-rust/main.rs Makefile | $(BUILD)/.stamp
+	$(RUSTC) $(RUSTFLAGS) -o $@ $<
+
+$(BUILD)/control-rust: implementations/control-rust/main.rs Makefile | $(BUILD)/.stamp
+	$(RUSTC) $(RUSTFLAGS) -o $@ $<
+
+$(BUILD)/robot-cpp-naive: implementations/cpp-naive/main.cpp Makefile | $(BUILD)/.stamp
+	$(CXX) $(CXXFLAGS) -o $@ $< -lm
+
+$(BUILD)/robot-cpp-optimized: implementations/cpp-optimized/main.cpp Makefile | $(BUILD)/.stamp
+	$(CXX) $(CXXFLAGS) -o $@ $< -lm
+
+$(BUILD)/trig-cpp: implementations/trig-cpp/main.cpp Makefile | $(BUILD)/.stamp
 	$(CXX) $(CXXFLAGS) -o $@ $< -lm
 
 verify: build
 	$(PYTHON) harness/verify.py
 
+fuzz: build
+	$(PYTHON) harness/fuzz_parity.py
+
 test: build
 	cd implementations/blood-naive && $(BLOOD) test && $(BLOOD) lint
 	cd implementations/blood-optimized && $(BLOOD) test && $(BLOOD) lint
+	cd implementations/trig-blood && $(BLOOD) test && $(BLOOD) lint
+	cd implementations/control-blood && $(BLOOD) test && $(BLOOD) lint
 	$(RUSTC) --test -o $(BUILD)/rust-naive-test implementations/rust-naive/main.rs && $(BUILD)/rust-naive-test
 	$(RUSTC) --test -o $(BUILD)/rust-optimized-test implementations/rust-optimized/main.rs && $(BUILD)/rust-optimized-test
-	$(PYTHON) -m py_compile harness/common.py harness/verify.py harness/bench.py harness/chart.py
+	$(RUSTC) --test -o $(BUILD)/trig-rust-test implementations/trig-rust/main.rs && $(BUILD)/trig-rust-test
+	$(RUSTC) --test -o $(BUILD)/control-rust-test implementations/control-rust/main.rs && $(BUILD)/control-rust-test
+	$(PYTHON) -m py_compile harness/common.py harness/verify.py harness/bench.py harness/chart.py harness/fuzz_parity.py harness/animate.py
 	$(PYTHON) harness/verify.py
+	$(PYTHON) harness/fuzz_parity.py
 
 bench: build
-	$(PYTHON) harness/bench.py --out $(RECEIPT)
+	$(PYTHON) harness/bench.py --suite robot --out $(RECEIPT)
+
+bench-trig: build
+	$(PYTHON) harness/bench.py --suite trig --out $(TRIG_RECEIPT)
+
+bench-control: build
+	$(PYTHON) harness/bench.py --suite control --out $(CONTROL_RECEIPT)
 
 chart:
-	$(PYTHON) harness/chart.py $(RECEIPT) --out results/chart.png
+	@latest="$$(ls -t results/*/receipt-*.json 2>/dev/null | head -1)"; \
+	if [ -z "$$latest" ]; then echo "no robot receipt found; run make bench"; exit 1; fi; \
+	echo "charting $$latest"; \
+	$(PYTHON) harness/chart.py "$$latest" --out assets/benchmark-chart.png
+
+animate: build
+	$(PYTHON) harness/animate.py
 
 reproduce: test bench chart
 

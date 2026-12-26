@@ -11,26 +11,51 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BIN_DIR = ROOT / "build"
 
-# name -> binary file name in build/
+# Robot simulation: name -> binary file name in build/
 IMPLEMENTATIONS = {
     "blood-naive": "robot-blood-naive",
     "rust-naive": "robot-rust-naive",
+    "cpp-naive": "robot-cpp-naive",
     "blood-optimized": "robot-blood-optimized",
     "rust-optimized": "robot-rust-optimized",
-    "cpp": "robot-cpp",
+    "cpp-optimized": "robot-cpp-optimized",
+}
+
+# Trig microbenchmark (ablation): same trig pattern, no simulation.
+TRIG_IMPLEMENTATIONS = {
+    "blood": "trig-blood",
+    "rust": "trig-rust",
+    "cpp": "trig-cpp",
+}
+
+# Trig-free control: optimized simulation with polynomial trig replacement.
+CONTROL_IMPLEMENTATIONS = {
+    "blood": "control-blood",
+    "rust": "control-rust",
+}
+
+SUITES = {
+    "robot": IMPLEMENTATIONS,
+    "trig": TRIG_IMPLEMENTATIONS,
+    "control": CONTROL_IMPLEMENTATIONS,
 }
 
 LABELS = {
     "blood-naive": "Blood naive",
     "rust-naive": "Rust naive",
+    "cpp-naive": "C++ naive",
     "blood-optimized": "Blood optimized",
     "rust-optimized": "Rust optimized",
-    "cpp": "C++ naive",
+    "cpp-optimized": "C++ optimized",
+    "blood": "Blood",
+    "rust": "Rust",
+    "cpp": "C++",
 }
 
-# The headline workload. Every implementation must print exactly this line.
+# The headline workload. Every robot implementation must print this line.
 HEADLINE_ARMS = 128
 HEADLINE_STEPS = 10000
 HEADLINE_OUTPUT = (
     "arms=128 steps=10000 checksum=1291680375058 collisions=68041"
 )
+TRIG_ITERATIONS = 10000000

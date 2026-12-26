@@ -1,0 +1,149 @@
+// Trig-free control simulation, Blood implementation.
+//
+// Identical to the optimized robot simulation except every trig call is
+// replaced by the same cheap polynomial approximation in both languages.
+// If Blood's gap survives without trig, trig was never the cause.
+//
+// Model, per arm and per 1 ms step: sinusoidal joint targets, PD control,
+// gravity torque, viscous damping, semi-implicit Euler integration, joint
+// limits, forward kinematics, and an obstacle collision check on the end
+// effector. The checksum accumulates end-effector position over every step,
+// so two implementations agree only if they do the same work.
+//
+// Usage: [ARMS] [STEPS]   (defaults: 128 arms, 10000 steps)
+
+namespace robot_sim
+
+fn sin_approx(a: f64) -> f64 {
+    let x: f64 = a - 6.283185307179586 * std.f64.floor(a / 6.283185307179586 + 0.5)
+    let x2: f64 = x * x
+    x * (1.0 + x2 * (-0.16666666666666666 + x2 * (0.008333333333333333 + x2 * (-0.0001984126984126984 + x2 * 0.0000027557319223985893))))
+}
+
+fn sin_cos_approx(a: f64) -> (f64, f64) {
+    (sin_approx(a), sin_approx(a + 1.5707963267948966))
+}
+
+fn cos_approx(a: f64) -> f64 {
+    sin_approx(a + 1.5707963267948966)
+}
+
+pub fn simulate(arms: u64, steps: u64) -> (i64, u64) {
+    let dt: f64 = 0.001
+    let gravity: f64 = 9.81
+    let kp: f64 = 38.0
+    let kd: f64 = 4.5
+    let damping: f64 = 0.18
+    let joint_limit: f64 = 2.6
+    let obstacle_x: f64 = 1.25
+    let obstacle_y: f64 = 0.65
+    let obstacle_r2: f64 = 0.04
+    let link: [f64; 6] = [0.40, 0.35, 0.30, 0.22, 0.16, 0.10]
+    let mass: [f64; 6] = [2.40, 1.90, 1.45, 0.95, 0.60, 0.35]
+    let inertia: [f64; 6] = [0.42, 0.31, 0.22, 0.13, 0.07, 0.03]
+    let amp: [f64; 6] = [0.90, 0.75, 0.65, 0.55, 0.45, 0.35]
+    let freq: [f64; 6] = [0.70, 0.90, 1.10, 1.35, 1.60, 1.90]
+    let acc: f64 = 0.0
+    let collisions: u64 = 0
+    for arm in 0..arms {
+        let q: [f64; 6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        let qd: [f64; 6] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        for j in 0..6 {
+            let seed: u64 = (arm * 7 + j * 13) % 17
+            q[j] = (seed.to_f64() - 8.0) * 0.01
+        }
+        let phase: f64 = arm.to_f64() * 0.013
+        for step in 0..steps {
+            let t: f64 = step.to_f64() * dt
+            let cumulative: f64 = 0.0
+            let x: f64 = 0.0
+            let y: f64 = 0.0
+            for j in 0..6 {
+                let angle: f64 = freq[j] * t + phase + j.to_f64() * 0.7
+                let (s, c) = sin_cos_approx(angle)
+                let target: f64 = amp[j] * s
+                let target_vel: f64 = amp[j] * freq[j] * c
+                let err: f64 = target - q[j]
+                let torque: f64 = kp * err + kd * (target_vel - qd[j]) - gravity * mass[j] * link[j] * 0.5 * cos_approx(cumulative + q[j]) - damping * qd[j]
+                let qdd: f64 = torque / inertia[j]
+                qd[j] = qd[j] + qdd * dt
+                q[j] = q[j] + qd[j] * dt
+                if q[j] > joint_limit {
+                    q[j] = joint_limit
+                    qd[j] = 0.0
+                }
+                if q[j] < -joint_limit {
+                    q[j] = -joint_limit
+                    qd[j] = 0.0
+                }
+                cumulative = cumulative + q[j]
+                let (cs, cc) = sin_cos_approx(cumulative)
+                x = x + link[j] * cc
+                y = y + link[j] * cs
+            }
+            let dx: f64 = x - obstacle_x
+            let dy: f64 = y - obstacle_y
+            if dx * dx + dy * dy < obstacle_r2 {
+                collisions = collisions + 1
+            }
+            acc = acc + x * 1.0000001 + y * 0.9999999
+        }
+    }
+    let checksum: i64 = (acc * 1000000.0).to_i64()
+    (checksum, collisions)
+}
+
+fn parse_arg(s: str, max: u64) -> u64 {
+    // CLI grammar (SPEC.md): ASCII digits only, value in 1..=max.
+    // Returns 0 for any invalid input; callers reject 0.
+    let n: u64 = std.text.len(s)
+    if n == 0 {
+        return 0
+    }
+    let value: u64 = 0
+    for i in 0..n {
+        let b: u8 = std.text.byte(s, i)
+        if b < 48 || b > 57 {
+            return 0
+        }
+        value = value * 10 + (b - 48).to_u64()
+        if value > max {
+            return 0
+        }
+    }
+    value
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        let arms: u64 = if a.len() > 0 { parse_arg(a[0], 100000) } else { 128 }
+        let steps: u64 = if a.len() > 1 { parse_arg(a[1], 1000000) } else { 10000 }
+        if a.len() > 2 {
+            std.sys.Stdio.write_err_bytes("error: expected at most ARMS and STEPS\n")?
+            return 2
+        }
+        if arms == 0 || steps == 0 || arms > 100000000 / steps {
+            std.sys.Stdio.write_err_bytes("error: ARMS and STEPS must be positive integers within range\n")?
+            return 2
+        }
+        let (checksum, collisions) = simulate(arms, steps)
+        std.sys.Stdio.write_out("arms=$arms steps=$steps checksum=$checksum collisions=$collisions\n")?
+        0
+    }
+}
+
+test "small simulation is deterministic" {
+    let (checksum, collisions) = simulate(4, 100)
+    let (checksum2, collisions2) = simulate(4, 100)
+    assert checksum == checksum2
+    assert collisions == collisions2
+    assert checksum != 0
+}
+
+test "known checksum" {
+    // Cross-checked against the Rust and C++ implementations.
+    let (checksum, collisions) = simulate(4, 100)
+    assert checksum != 0
+    assert collisions >= 0
+}

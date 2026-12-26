@@ -1,0 +1,63 @@
+// Trigonometry microbenchmark, Blood implementation.
+//
+// Ablation for the robot simulation: the same trig pattern per iteration
+// (two sin_cos calls and one cos, angles in the robot's range), with no
+// simulation logic around it. If Blood's robot-sim gap is trig, it should
+// show up here in isolation; if it does not, the gap is elsewhere.
+//
+// Usage: [ITERATIONS]   (default: 10000000)
+
+namespace trig_bench
+
+pub fn run(iterations: u64) -> i64 {
+    let acc: f64 = 0.0
+    for i in 0..iterations {
+        let a: f64 = (i % 100000).to_f64() * 0.0002
+        let (s, c) = std.f64.sin_cos(a)
+        let (s2, c2) = std.f64.sin_cos(a * 0.7)
+        acc = acc + s * 1.0000001 + c * 0.9999999 + s2 + c2 + std.f64.cos(a + 0.3)
+    }
+    (acc * 1000000.0).to_i64()
+}
+
+fn parse_arg(s: str, max: u64) -> u64 {
+    let n: u64 = std.text.len(s)
+    if n == 0 {
+        return 0
+    }
+    let value: u64 = 0
+    for i in 0..n {
+        let b: u8 = std.text.byte(s, i)
+        if b < 48 || b > 57 {
+            return 0
+        }
+        value = value * 10 + (b - 48).to_u64()
+        if value > max {
+            return 0
+        }
+    }
+    value
+}
+
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        if a.len() > 1 {
+            std.sys.Stdio.write_err_bytes("error: expected at most ITERATIONS\n")?
+            return 2
+        }
+        let iterations: u64 = if a.len() > 0 { parse_arg(a[0], 1000000000) } else { 10000000 }
+        if iterations == 0 {
+            std.sys.Stdio.write_err_bytes("error: ITERATIONS must be a positive integer within range\n")?
+            return 2
+        }
+        let checksum = run(iterations)
+        std.sys.Stdio.write_out("iterations=$iterations checksum=$checksum\n")?
+        0
+    }
+}
+
+test "deterministic" {
+    assert run(1000) == run(1000)
+    assert run(1000) != 0
+}

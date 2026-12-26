@@ -2,8 +2,10 @@
 
 The single source of truth every implementation follows. Constants are
 duplicated in each implementation file because the benchmark compares
-self-contained programs, but they must match this table exactly; the parity
-gate (`make verify`) fails if any implementation drifts.
+self-contained programs, but they must match this table exactly. The parity
+gate (`make verify`, two fixed sizes plus invalid-input cases) and fuzz
+parity (`make fuzz`, random sizes) catch drift that changes output at the
+tested sizes.
 
 ## Model
 
@@ -57,13 +59,31 @@ velocities zero. No randomness anywhere, so every run is reproducible.
 | inertia | 0.42, 0.31, 0.22, 0.13, 0.07, 0.03 |
 | amp | 0.90, 0.75, 0.65, 0.55, 0.45, 0.35 |
 | freq | 0.70, 0.90, 1.10, 1.35, 1.60, 1.90 |
+| per-arm phase | arm * 0.013 |
+| joint angle offset | j * 0.7 |
+| initial angle | ((arm * 7 + j * 13) % 17 - 8) * 0.01 |
+| gravity lever factor | 0.5 |
+| checksum weights | x * 1.0000001 + y * 0.9999999 |
+| checksum scale | trunc(acc * 1e6) |
+| CLI defaults | 128 arms, 10000 steps |
 
 ## Variants
 
 - **naive** (Blood, Rust, C++): flat state vectors for all arms, step-major
   loop, separate `sin`/`cos` calls. Checksum accumulates step-major.
-- **optimized** (Blood, Rust): per-arm fixed `[f64; 6]` state, arm-major
-  loop, `sin_cos`. Checksum accumulates arm-major.
+- **optimized** (Blood, Rust, C++): per-arm fixed `[f64; 6]` state,
+  arm-major loop, `sin_cos`/`sincos`. Checksum accumulates arm-major.
+
+Ablations, for isolating why Blood differs:
+
+- **trig** (Blood, Rust, C++): the optimized variant's trig pattern in
+  isolation, two `sin_cos` and one `cos` per iteration over angles in
+  [0, 20), no simulation logic. Default 10,000,000 iterations.
+- **control** (Blood, Rust): the optimized simulation with every trig
+  call replaced by an identical cheap polynomial approximation
+  (range-reduced Taylor, same coefficients both languages). If the gap
+  survives without trig, trig is not the cause; if it collapses or
+  reverses, it is.
 
 Accumulation order therefore differs between variants. Floating-point
 addition is not associative, so checksum agreement across variants is
@@ -77,6 +97,11 @@ every run, not a structural guarantee.
 ```
 
 Output, one line: `arms=<n> steps=<n> checksum=<n> collisions=<n>`.
-Invalid input (zero, negative, non-numeric, trailing junk, extra
-arguments) exits with code 2 and an error on stderr in every
-implementation. `harness/verify.py` tests all of these.
+
+Grammar, identical in every implementation: ASCII digits only, no sign,
+no whitespace, leading zeros allowed. Ranges: arms 1..=100000, steps
+1..=1000000, and arms * steps <= 100000000, which also bounds memory,
+seed arithmetic, and checksum magnitude. Trig iterations: 1..=1000000000.
+Anything else, including extra arguments and non-UTF8 input, exits with
+code 2, empty stdout, and an error on stderr. `harness/verify.py` tests
+all of these, including that a crash does not count as a rejection.
