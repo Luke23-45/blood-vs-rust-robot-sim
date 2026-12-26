@@ -170,6 +170,16 @@ C++ optimized 14 KB.
 Full reasoning and threats to validity are in
 [METHODOLOGY.md](METHODOLOGY.md).
 
+## Checked: does LTO fix it?
+
+No. With `--lto full` for Blood and `-C lto=fat` for Rust (wall median
+of 5, same session, identical checksums), chain latency moved from
+1.194s to 1.163s for Blood and 0.847s to 0.844s for Rust; the robot
+simulation moved from 0.646s to 0.636s for Blood and 0.537s to 0.546s
+for Rust. LTO buys Blood about 2-3%. The gap remains. This was a
+spot check, not a receipt-grade run, and headline numbers stay
+no-LTO for all languages.
+
 ## Limitations
 
 - One workload family, trig-heavy by design. Nothing here measures
