@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render assets/benchmark-video.mp4: the benchmark story in 12 seconds.
+"""Render assets/benchmark-video.mp4: the benchmark story in 10 seconds.
 
 Scenes: title, the actual simulated arm trajectory (verified against
 the benchmark binary, same gate as animate.py), animated result bars
@@ -66,7 +66,7 @@ def scene_hook(t, frames):
     ox, oy = px(1.25, 0.65)
     r = 0.2 / 2.3 * 700
     d.ellipse([ox - r, oy - r, ox + r, oy + r], outline=GREY, width=3)
-    idx = min(len(frames) - 1, int(t / 3.0 * len(frames)))
+    idx = min(len(frames) - 1, int(t / 2.5 * len(frames)))
     trail = [px(f[0][-1][0], f[0][-1][1])
              for f in frames[max(0, idx - 60):idx + 1]]
     if len(trail) > 1:
@@ -186,9 +186,9 @@ def main() -> int:
         "control": receipt("control-receipt-*.json")["summary"]["blood"]
         ["paired_vs_base"]["median_ratio"],
     }
-    scenes = [(3.0, lambda t: scene_hook(t, frames)),
-              (4.0, lambda t: scene_graph(t, robot)),
-              (3.0, lambda t: scene_ablation(t, ratios)),
+    scenes = [(2.5, lambda t: scene_hook(t, frames)),
+              (3.0, lambda t: scene_graph(t, robot)),
+              (2.5, lambda t: scene_ablation(t, ratios)),
               (2.0, lambda t: scene_end(t))]
     out = ROOT / "assets" / "benchmark-video.mp4"
     proc = subprocess.Popen(
@@ -199,9 +199,17 @@ def main() -> int:
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL)
     total = sum(d for d, _ in scenes)
-    for duration, render in scenes:
+    for si, (duration, render) in enumerate(scenes):
         for i in range(int(duration * FPS)):
-            proc.stdin.write(render(i / FPS).tobytes())
+            t = i / FPS
+            img = render(t)
+            fade_in = ease(t / 0.3) if si > 0 else 1.0
+            if fade_in < 1.0:
+                img = fade(img, fade_in)
+            if si < len(scenes) - 1 and t > duration - 0.3:
+                nxt = scenes[si + 1][1](0.0)
+                img = Image.blend(img, nxt, ease((t - duration + 0.3) / 0.3))
+            proc.stdin.write(img.tobytes())
     proc.stdin.close()
     proc.wait()
     print(f"wrote {out} ({total:.0f}s, {W}x{H}@{FPS})")
