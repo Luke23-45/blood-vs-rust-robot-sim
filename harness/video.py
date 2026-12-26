@@ -174,7 +174,7 @@ def scene_end(t):
              font(60, True))
     centered(d, 500, "Trig latency in dependency chains is the gap.",
              font(44), GREY)
-    centered(d, 700, "blood-robot-sim · method, receipts, and code in repo",
+    centered(d, 700, "github.com/Luke23-45/blood-vs-rust-robot-sim",
              font(36), GREY)
     centered(d, 980, "Blood 0.0.23 · Rust 1.101.0 · g++ 13.3 · "
                      "AMD EPYC 9D25 (Linux)", font(30), GREY)
