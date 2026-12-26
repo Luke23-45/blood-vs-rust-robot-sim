@@ -57,36 +57,18 @@ def receipt(pattern):
     return json.loads(files[-1].read_text())
 
 
-def scene_title(t):
+def scene_hook(t, frames):
+    """Arm on the left, only the facts a viewer needs on the right."""
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    a = ease(t / 0.8)
-    d.ellipse([W / 2 - 14, 300, W / 2 + 14, 328], fill=RED)
-    centered(d, 380, "Blood vs Rust", font(110, True))
-    centered(d, 530, "A six-joint robot simulation benchmark", font(44), GREY)
-    centered(d, 640, "128 arms  ·  10,000 steps  ·  identical checksum",
-             font(36), GREY)
-    return fade(img, a)
-
-
-def scene_arm(t, frames):
-    img = Image.new("RGB", (W, H), BG)
-    d = ImageDraw.Draw(img)
-    centered(d, 70, "The workload", font(56, True))
-    centered(d, 150, "PD control, gravity, joint limits, forward kinematics, "
-                     "collision", font(34), GREY)
-    # Map sim coords x[-0.4,1.9] y[-0.3,1.7] into the frame.
     def px(x, y):
-        return (260 + (x + 0.4) / 2.3 * 1400, 950 - (y + 0.3) / 2.0 * 700)
-    for gx in range(-0, 3):
-        x0, _ = px(gx * 0.5, 0)
-        d.line([x0, 250, x0, 950], fill=(33, 38, 45), width=1)
+        return (120 + (x + 0.4) / 2.3 * 820, 900 - (y + 0.3) / 2.0 * 720)
     ox, oy = px(1.25, 0.65)
-    r = 0.2 / 2.3 * 1400
+    r = 0.2 / 2.3 * 820
     d.ellipse([ox - r, oy - r, ox + r, oy + r], outline=GREY, width=3)
-    idx = min(len(frames) - 1, int(t / 3.5 * len(frames)))
-    trail = [px(p[0], p[1]) for p in
-             (f[0][-1] for f in frames[max(0, idx - 60):idx + 1])]
+    idx = min(len(frames) - 1, int(t / 3.0 * len(frames)))
+    trail = [px(f[0][-1][0], f[0][-1][1])
+             for f in frames[max(0, idx - 60):idx + 1]]
     if len(trail) > 1:
         d.line(trail, fill=(243, 156, 18), width=4)
     points, hit, step = frames[idx]
@@ -97,66 +79,89 @@ def scene_arm(t, frames):
     tx, ty = pts[-1]
     d.ellipse([tx - 18, ty - 18, tx + 18, ty + 18],
               fill=RED if hit else (243, 156, 18))
-    centered(d, 985, f"simulated time {step * 0.001:.1f}s of 10.0s",
-             font(32), GREY)
+    x = 1080
+    d.text((x, 300), "Blood vs Rust", font=font(84, True), fill=WHITE)
+    d.text((x, 420), "6-joint robot arm simulation", font=font(40), fill=GREY)
+    d.text((x, 500), "128 arms x 10,000 steps", font=font(40), fill=GREY)
+    d.text((x, 580), "Identical checksum in Blood,", font=font(40), fill=GREY)
+    d.text((x, 640), "Rust, and C++", font=font(40), fill=GREY)
     return img
 
 
-def bar(d, x, y, width, color, label, value):
-    d.text((x, y - 8), label, font=font(36), fill=WHITE)
-    d.rounded_rectangle([x + 430, y, x + 430 + max(width, 22), y + 44], 10, fill=color)
-    d.text((x + 455 + width, y - 4), value, font=font(38, True), fill=WHITE)
-
-
-def scene_results(t, summary):
+def scene_graph(t, summary):
+    """The full benchmark graph: naive and optimized, all languages."""
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    centered(d, 80, "Optimized: Blood is 18% behind", font(64, True))
-    centered(d, 175, "CPU seconds, median of 10, lower is better",
-             font(34), GREY)
-    rows = [("Blood", "blood-optimized", RED), ("Rust", "rust-optimized", ORANGE),
-            ("C++", "cpp-optimized", BLUE)]
-    scale = 900 / 0.7
+    d.text((140, 60), "Robot simulation, CPU seconds (median of 10)",
+           font=font(52, True), fill=WHITE)
+    d.text((140, 135), "Lower is better. Same checksum everywhere.",
+           font=font(34), fill=GREY)
+    rows = [("Blood naive", "blood-naive", RED),
+            ("Rust naive", "rust-naive", ORANGE),
+            ("C++ naive", "cpp-naive", BLUE),
+            ("Blood optimized", "blood-optimized", RED),
+            ("Rust optimized", "rust-optimized", ORANGE),
+            ("C++ optimized", "cpp-optimized", BLUE)]
+    base_y, top_y = 920, 240
+    scale = (base_y - top_y) / 0.9
+    for grid in (0.0, 0.3, 0.6, 0.9):
+        y = base_y - grid * scale
+        d.line([140, y, 1780, y], fill=(33, 38, 45), width=1)
+        d.text((70, y - 16), f"{grid:.1f}", font=font(28), fill=GREY)
+    slot = 1640 / 6
     for i, (label, key, color) in enumerate(rows):
         v = summary[key]["cpu_median_s"]
-        w = v * scale * ease((t - 0.2 - i * 0.2) / 0.7)
-        bar(d, 300, 330 + i * 150, w, color, label, f"{v:.3f}s")
-    a = ease((t - 1.5) / 0.5)
-    if a > 0:
-        centered(d, 840, "Same checksum. Same collisions. Same work.",
-                 font(42), GREEN)
+        h = v * scale * ease((t - i * 0.15) / 0.8)
+        x = 170 + i * slot + (50 if i >= 3 else 0)
+        d.rounded_rectangle([x, base_y - max(h, 18), x + 170, base_y], 8, fill=color)
+        d.text((x + 10, base_y - h - 55), f"{v:.2f}s",
+               font=font(36, True), fill=WHITE)
+        words = label.split()
+        d.text((x, base_y + 22), words[0], font=font(34), fill=WHITE)
+        d.text((x, base_y + 66), words[1], font=font(30), fill=GREY)
+    for i, rust in ((0, "rust-naive"), (3, "rust-optimized")):
+        key = rows[i][1]
+        ratio = summary[key]["cpu_median_s"] / summary[rust]["cpu_median_s"]
+        x = 170 + i * slot + (50 if i >= 3 else 0)
+        if t > 1.4:
+            d.text((x, 195), f"{ratio:.2f}x Rust", font=font(38, True),
+                   fill=RED)
     return img
 
 
 def scene_ablation(t, ratios):
+    """Ratio graph with a parity line: the diagnosis in one picture."""
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    centered(d, 80, "Where is the gap?", font(64, True))
-    rows = [("Trig throughput only", ratios["trig"], "almost parity"),
-            ("Trig in a dependency chain", ratios["chain"], "the weakness"),
-            ("Simulation without trig", ratios["control"], "parity")]
-    for i, (label, ratio, note) in enumerate(rows):
-        a = ease((t - 0.3 - i * 0.6) / 0.4)
-        if a <= 0:
-            continue
-        y = 300 + i * 200
+    d.text((140, 60), "Why? Three ablations, Blood vs Rust ratio",
+           font=font(52, True), fill=WHITE)
+    rows = [("Trig throughput", ratios["trig"]),
+            ("Trig in dependency chain", ratios["chain"]),
+            ("Simulation without trig", ratios["control"])]
+    x0, scale = 760, 540  # bar length = ratio * scale, from zero
+    parity_x = x0 + scale
+    d.line([parity_x, 220, parity_x, 900], fill=GREY, width=2)
+    d.text((parity_x - 90, 915), "1.00x parity", font=font(30), fill=GREY)
+    for i, (label, ratio) in enumerate(rows):
+        y = 300 + i * 210
+        a = ease((t - i * 0.5) / 0.7)
+        w = ratio * scale * a
         color = RED if ratio > 1.1 else GREEN
-        d.text((280, y), label, font=font(44), fill=WHITE)
-        d.text((1180, y - 18), f"{ratio:.2f}x", font=font(84, True), fill=color)
-        d.text((1480, y + 12), note, font=font(36), fill=GREY)
+        d.text((140, y + 8), label, font=font(40), fill=WHITE)
+        d.rounded_rectangle([x0, y, x0 + max(w, 22), y + 64], 10, fill=color)
+        d.text((x0 + w + 30, y + 4), f"{ratio:.2f}x",
+               font=font(52, True), fill=color)
     return img
 
 
 def scene_end(t):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
-    centered(d, 300, "Blood's compiler is already", font(72, True))
-    centered(d, 400, "in Rust's class.", font(72, True))
-    centered(d, 560, "One measured weakness: trig latency", font(44), GREY)
-    centered(d, 630, "in dependency chains.", font(44), GREY)
-    centered(d, 790, "Full method, receipts, and code in the repo.",
-             font(36), GREY)
-    return fade(img, ease(t / 0.8))
+    centered(d, 380, "Compiler at parity. Trig latency is the gap.",
+             font(60, True))
+    centered(d, 520, "Method, receipts, and code in the repo.",
+             font(40), GREY)
+    return fade(img, ease(t / 0.5))
 
 
 def main() -> int:
@@ -171,10 +176,9 @@ def main() -> int:
         "control": receipt("control-receipt-*.json")["summary"]["blood"]
         ["paired_vs_base"]["median_ratio"],
     }
-    scenes = [(1.5, lambda t: scene_title(t)),
-              (3.5, lambda t: scene_arm(t, frames)),
-              (2.5, lambda t: scene_results(t, robot)),
-              (2.5, lambda t: scene_ablation(t, ratios)),
+    scenes = [(3.0, lambda t: scene_hook(t, frames)),
+              (4.0, lambda t: scene_graph(t, robot)),
+              (3.0, lambda t: scene_ablation(t, ratios)),
               (2.0, lambda t: scene_end(t))]
     out = ROOT / "assets" / "benchmark-video.mp4"
     proc = subprocess.Popen(
